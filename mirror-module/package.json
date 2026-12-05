@@ -1,0 +1,30 @@
+{
+  "name": "MMM-XiaoZhi",
+  "version": "1.0.0",
+  "description": "MagicMirror² module integrating py-xiaozhi AI voice assistant with real-time subtitles, music panel, and MCP tool control",
+  "main": "node_helper.js",
+  "scripts": {
+    "test": "echo \"No JS tests defined\" && exit 0"
+  },
+  "keywords": [
+    "magicmirror",
+    "xiaozhi",
+    "voice-assistant",
+    "ai",
+    "subtitles",
+    "music",
+    "mcp"
+  ],
+  "author": "MagicMirror Community",
+  "license": "MIT",
+  "dependencies": {},
+  "devDependencies": {},
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-repo/MMM-XiaoZhi"
+  },
+  "bugs": {
+    "url": "https://github.com/your-repo/MMM-XiaoZhi/issues"
+  },
+  "homepage": "https://github.com/your-repo/MMM-XiaoZhi#readme"
+}

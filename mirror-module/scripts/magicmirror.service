@@ -1,0 +1,47 @@
+[Unit]
+Description=MagicMirror² with XiaoZhi AI Voice Assistant
+Documentation=https://github.com/MagicMirrorOrg/MagicMirror
+After=network-online.target sound.target graphical.target
+Wants=network-online.target
+Requires=sound.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+WorkingDirectory=/home/pi/MagicMirror
+
+# 启动命令
+ExecStart=/usr/bin/env NODE_ENV=production npm start
+
+# 重启策略
+Restart=on-failure
+RestartSec=10
+MaxRestarts=5
+
+# 日志
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=magicmirror
+
+# 环境变量
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/home/pi/.Xauthority
+Environment=NODE_ENV=production
+Environment=PY_XIAOZHI_PATH=/home/pi/py-xiaozhi
+Environment=XIAOZHI_MODE=mirror
+
+# 确保音频可用
+Environment=SDL_AUDIODRIVER=alsa
+Environment=PULSE_RUNTIME_PATH=/run/user/1000/pulse
+
+# 超时设置
+TimeoutStartSec=60
+TimeoutStopSec=30
+
+# 安全加固 (可选)
+# NoNewPrivileges=true
+# ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

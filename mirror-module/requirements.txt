@@ -1,0 +1,8 @@
+# MMM-XiaoZhi Python Dependencies
+# Core py-xiaozhi dependencies (install via py-xiaozhi's pyproject.toml)
+# This file only lists additional deps needed for the bridge
+
+# JSON 通信 (标准库已实现，无需额外安装)
+# 以下为开发/调试用
+pytest>=7.0
+pytest-asyncio>=0.21

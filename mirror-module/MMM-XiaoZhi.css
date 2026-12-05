@@ -1,0 +1,846 @@
+/* MMM-XiaoZhi 竖屏布局样式（1366×768 竖放：可视约 768 宽 × 1366 高） */
+
+.xz-wrap {
+    box-sizing: border-box;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 14px;
+    padding: 28px 26px;
+    pointer-events: none;
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: #fff;
+    z-index: 50;
+}
+
+/* ---------- 底部组：音乐面板在上，对话内容贴最底 ---------- */
+.xz-bottom {
+    margin-top: auto;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+
+/* ---------- 顶部状态条 ---------- */
+.xz-statusbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    align-self: flex-start;
+    /* 全局无背景无边框：状态条只保留文字与状态点 */
+    padding: 9px 0;
+}
+
+.xz-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #6b7c99;
+}
+
+.xz-dot.xz-listening {
+    background: #ffb74d;
+    animation: xz-pulse 1.8s infinite;
+}
+
+.xz-dot.xz-speaking {
+    background: #66bb6a;
+    animation: xz-pulse 2.0s infinite;
+}
+
+.xz-dot.xz-idle {
+    /* 待机常驻，关闭呼吸动画以降低 Wayland 持续重绘 */
+}
+
+.xz-status-label {
+    font-size: 16px;
+    letter-spacing: 1px;
+    color: #e8eef7;
+}
+
+.xz-conn {
+    font-size: 13px;
+    padding-left: 10px;
+}
+
+.xz-conn-on { color: #9ccc65; }
+.xz-conn-off { color: #ef5350; }
+
+/* ---------- 中间对话区 ---------- */
+.xz-center {
+    position: relative;
+    flex: 0 0 auto;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 8px;
+}
+
+/* 聆听时的扩散光环 */
+.xz-aura {
+    position: absolute;
+    width: 360px;
+    height: 360px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 183, 77, 0.0);
+    opacity: 0;
+    pointer-events: none;
+}
+
+.xz-aura-on {
+    border-color: rgba(255, 183, 77, 0.35);
+    opacity: 0.5;
+}
+
+.xz-dialog {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    text-align: center;
+}
+
+.xz-hint {
+    font-size: 26px;
+    font-weight: 300;
+    letter-spacing: 2px;
+    color: rgba(255, 255, 255, 0.42);
+}
+
+.xz-sub {
+    max-width: 72vw;
+    font-size: 30px;
+    font-weight: 400;
+    line-height: 1.5;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    text-align: center;
+}
+
+.xz-sub-user {
+    color: #d6ebff;
+}
+
+.xz-sub-xiaozhi {
+    color: #eaffea;
+}
+
+/* 上墙歌词：对话字幕位，大字彩虹渐变 */
+.xz-lyric {
+    max-width: 82vw;
+    font-size: 30px;
+    font-weight: 500;
+    letter-spacing: 1px;
+    line-height: 1.5;
+    text-align: center;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    background: linear-gradient(
+        90deg,
+        #ff8a8a, #ffc46b, #fff3a0, #9bf0a8,
+        #8ad0ff, #c9a8ff, #ff9ad6, #ff8a8a
+    );
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+    animation: xz-lyric-hue 16s linear infinite;
+}
+
+@keyframes xz-lyric-hue {
+    0% { background-position: 0% 0; }
+    100% { background-position: 200% 0; }
+}
+
+/* ---------- 音乐面板（透明悬浮唱片播放器） ---------- */
+.xz-music {
+    position: relative;
+    align-self: center;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 12px;
+    border-radius: 20px;
+    background: transparent;
+    border: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+    max-width: 86vw;
+    z-index: 50;
+}
+
+/* 唱片封面容器 */
+.xz-music-cover {
+    width: 58px;
+    height: 58px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+
+/* 旋转黑胶层：同心环纹路 */
+.xz-music-cover-disc {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background:
+        repeating-radial-gradient(circle at 50% 50%,
+            rgba(255, 255, 255, 0.10) 0px,
+            rgba(255, 255, 255, 0.10) 1px,
+            rgba(0, 0, 0, 0.18) 1px,
+            rgba(0, 0, 0, 0.18) 2px),
+        radial-gradient(circle at 35% 30%, #2b3550, #121a2c 72%);
+    box-shadow: 0 0 12px rgba(176, 108, 255, 0.35), 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+/* 中心专辑信息标签（保持正向，不随盘转） */
+.xz-music-cover-label {
+    position: relative;
+    z-index: 1;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 9px;
+    line-height: 1.15;
+    color: #fff;
+    background: none;
+    border: none;
+    padding: 2px;
+    overflow: hidden;
+}
+
+.xz-music-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    max-width: min(300px, 44vw);
+}
+
+/* 真实在线封面图：圆形裁剪铺满 */
+.xz-music-cover-img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    box-shadow: 0 0 12px rgba(176, 108, 255, 0.35), 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.xz-music-song {
+    font-size: 17px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    max-width: 100%;
+}
+
+.xz-music-song-track {
+    display: inline-block;
+    white-space: nowrap;
+    will-change: transform;
+    background: linear-gradient(90deg, #ffffff, #ffe3ef, #dcecff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.xz-music-lyric {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.78);
+    line-height: 1.35;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.xz-music-spec {
+    display: block;
+    width: 100%;
+    height: 28px;
+    /* 宽度与下方进度条一致，右边缘与时间文字对齐 */
+}
+
+.xz-music-progress {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+}
+
+.xz-music-bar {
+    flex: 1;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.16);
+    overflow: hidden;
+}
+
+.xz-music-bar-inner {
+    height: 100%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #ff5f6d, #ffc371, #47e8c3, #5f8bff, #b06cff);
+    box-shadow: 0 0 8px rgba(150, 120, 255, 0.6);
+}
+
+.xz-music-time {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.62);
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+}
+
+/* ---------- 动画 ---------- */
+@keyframes xz-pulse {
+    0% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.35); opacity: 0.6; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes xz-breathe {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+}
+
+@keyframes xz-aura {
+    0% { transform: scale(0.55); opacity: 0.9; }
+    100% { transform: scale(1.25); opacity: 0; }
+}
+
+/* ---------- 天气图标：墨迹风 SVG + 轻浮动动画 ---------- */
+.xz-wx-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+/* 隐藏 WeatherIcon 字体伪元素，避免旧字形叠在 SVG 上 */
+.xz-wx-icon::before,
+.xz-wx-icon::after {
+    content: none !important;
+}
+
+.xz-wx-svg {
+    width: 1.7em;
+    height: 1.7em;
+    display: block;
+    /* 待机常驻 8 个图标，关闭浮动动画以降低持续重绘 */
+}
+
+/* 当前主天气大图标 */
+.type-temp .xz-wx-svg {
+    width: 2.6em;
+    height: 2.6em;
+}
+
+/* 预报行小图标 */
+small .weather-icon .xz-wx-svg {
+    width: 1.4em;
+    height: 1.4em;
+}
+
+@keyframes xz-wx-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+}
+
+/* 横屏（宽屏）回退：收窄气泡宽度 */
+@media (min-width: 900px) {
+    .xz-sub { max-width: 62%; font-size: 24px; }
+    .xz-sub-xiaozhi { max-width: 78%; }
+    .xz-hint { font-size: 22px; }
+}
+
+
+/* ---------- 计时/闹钟事件面板 ---------- */
+.xz-reminders {
+    display: none;
+    /* 由 JS 动态定位到日历（节日信息）模块下方，避免覆盖屏幕现有内容 */
+    position: fixed;
+    top: 90px;
+    left: 26px;
+    width: 300px;
+    max-width: none;
+    /* 全局无背景无边框：提醒面板只保留文字 */
+    padding: 12px 0;
+}
+.xz-reminder-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #ffd54f;
+    margin-bottom: 8px;
+    letter-spacing: 1px;
+}
+.xz-reminder-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 0;
+    font-size: 17px;
+    border-top: none;
+}
+.xz-reminder-title + .xz-reminder-row { border-top: none; }
+.xz-reminder-label {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.xz-reminder-time {
+    font-variant-numeric: tabular-nums;
+    font-size: 20px;
+    font-weight: 700;
+    color: #9ccc65;
+    min-width: 72px;
+    text-align: right;
+}
+.xz-reminder--due .xz-reminder-label,
+.xz-reminder--due .xz-reminder-time {
+    color: #ff5252;
+}
+.xz-reminder--due {
+    animation: xzReminderBlink 2.5s ease-in-out infinite;
+}
+@keyframes xzReminderBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
+}
+
+
+/* ---------- 三类事件区分：倒计时 / 闹钟 / 提醒事项 ---------- */
+.xz-reminder-title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+.xz-reminder-stat {
+    font-size: 12px;
+    font-weight: 400;
+    color: rgba(255, 255, 255, 0.62);
+    letter-spacing: 0;
+}
+.xz-reminder-title + .xz-reminder-row { border-top: none; }
+.xz-reminder-row {
+    border-left: none;
+    padding-left: 0;
+}
+.xz-reminder-badge {
+    flex: 0 0 auto;
+    font-size: 12px;
+    line-height: 1;
+    padding: 4px 6px 4px 0;
+    background: transparent;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+}
+.xz-reminder-label { flex: 1 1 auto; min-width: 0; }
+
+.xz-rt-timer .xz-reminder-badge { color: #81d4fa; }
+.xz-rt-timer .xz-reminder-time { color: #4fc3f7; }
+
+.xz-rt-alarm .xz-reminder-badge { color: #ffcc80; }
+.xz-rt-alarm .xz-reminder-time { color: #ffb74d; }
+
+.xz-rt-reminder .xz-reminder-badge { color: #ce93d8; }
+.xz-rt-reminder .xz-reminder-time { color: #ce93d8; }
+
+.xz-reminder-time--clock {
+    font-size: 15px;
+    font-weight: 600;
+    min-width: 92px;
+    letter-spacing: 0;
+}
+.xz-reminder-time--due { font-size: 17px; }
+.xz-reminder--due .xz-reminder-time { color: #ff5252 !important; }
+.xz-reminder--due .xz-reminder-badge { color: #ff8a80; }
+
+/* ---------- 待办常驻清单（闹钟下方左列） ---------- */
+.xz-todos {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 4px 0;
+    box-sizing: border-box;
+}
+
+.xz-todo-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+
+.xz-todo-box {
+    flex: 0 0 auto;
+    font-size: 14px;
+    color: #c9a86a;
+}
+
+.xz-todo-text {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 14px;
+    color: #ece4d4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ---------- 中部轮播卡组（左列窄区，定位由 JS 串联） ---------- */
+.xz-carousel {
+    position: relative;
+    width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.xz-carousel-card {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+.xz-carousel-card.xz-card-active {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.xz-quote {
+    text-align: center;
+    max-width: 100%;
+}
+
+.xz-quote-text {
+    font-size: 15px;
+    letter-spacing: 1px;
+    line-height: 1.5;
+    color: #e7decb;
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
+.xz-quote-source {
+    font-size: 12px;
+    margin-top: 4px;
+    color: #a3987f;
+}
+
+/* 天气补充卡：日出日落 / 月相 / 紫外线 / 生活指数 */
+.xz-weather-extra {
+    width: 100%;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    line-height: 1.6;
+}
+
+.xz-wx-top,
+.xz-wx-advice {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 6px 10px;
+    max-width: 100%;
+}
+
+.xz-wx-top {
+    font-size: 13px;
+    color: #ddd3c0;
+}
+
+.xz-wx-advice {
+    font-size: 12px;
+    color: #a3987f;
+}
+
+.xz-wx-item {
+    white-space: nowrap;
+}
+
+/* 新闻卡：科技 / 国际 / 政策 分类色点 + 标题 */
+.xz-news {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.xz-news-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+.xz-news-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+
+.xz-news-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex: 0 0 7px;
+    transform: translateY(-1px);
+}
+
+.xz-dot-科技 { background: #8fb6c4; }
+.xz-dot-国际 { background: #d8b878; }
+.xz-dot-政策 { background: #b6a6cf; }
+
+.xz-news-title {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 13px;
+    color: #ece4d4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ===== 屏幕黑屏遮罩：由 PIR / 语音状态驱动，覆盖整页 ===== */
+.xz-screen-blank {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 99999;
+    background: #000;
+    display: none;
+    pointer-events: none;
+}
+
+/* ===== 音乐账号扫码登录弹层 ===== */
+.xz-auth-overlay {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 60;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.xz-auth-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 20px 26px;
+    border-radius: 22px;
+    background: rgba(28, 34, 48, 0.82);
+    border: 1px solid rgba(155, 175, 205, 0.18);
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.xz-auth-title {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    color: #ffb74d;
+}
+
+.xz-auth-hint {
+    font-size: 13px;
+    color: #9fb0c9;
+    letter-spacing: 0.5px;
+}
+
+.xz-auth-cols {
+    display: flex;
+    flex-direction: row;
+    gap: 22px;
+    margin-top: 6px;
+}
+
+.xz-auth-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    min-width: 132px;
+}
+
+.xz-auth-name {
+    font-size: 15px;
+    color: #e8eef7;
+    letter-spacing: 1px;
+}
+
+.xz-auth-qr {
+    width: 132px;
+    height: 132px;
+    padding: 8px;
+    border-radius: 14px;
+    background: #f4f6fa;
+    object-fit: contain;
+}
+
+.xz-auth-ok {
+    width: 132px;
+    height: 132px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    border: 1px dashed rgba(102, 187, 106, 0.45);
+    color: #66bb6a;
+    font-size: 15px;
+    letter-spacing: 1px;
+}
+
+.xz-auth-wait {
+    width: 132px;
+    height: 132px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    border: 1px dashed rgba(155, 175, 205, 0.25);
+    color: #7d8ea8;
+    font-size: 13px;
+}
+
+/* ===== 蓝牙音箱配对/连接卡片 ===== */
+.xz-bt {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.xz-bt-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.xz-bt-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #ece4d4;
+    letter-spacing: 0.5px;
+}
+
+.xz-bt-badge {
+    font-size: 11px;
+    padding: 2px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.10);
+    color: #9fb0c9;
+}
+
+.xz-bt-badge.xz-bt-connected { color: #9ccc65; background: rgba(156, 204, 101, 0.14); }
+.xz-bt-badge.xz-bt-connecting,
+.xz-bt-badge.xz-bt-choosing,
+.xz-bt-badge.xz-bt-scanning { color: #81d4fa; background: rgba(129, 212, 250, 0.14); }
+.xz-bt-badge.xz-bt-failed { color: #ff8a80; background: rgba(255, 138, 128, 0.14); }
+
+.xz-bt-msg {
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #c9d4e6;
+}
+
+.xz-bt-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.xz-bt-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.xz-bt-row-on {
+    background: rgba(156, 204, 101, 0.12);
+}
+
+.xz-bt-idx {
+    flex: 0 0 auto;
+    font-size: 12px;
+    color: #8fb6c4;
+    min-width: 26px;
+}
+
+.xz-bt-name {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 13px;
+    color: #ece4d4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.xz-bt-tag {
+    flex: 0 0 auto;
+    font-size: 10.5px;
+    color: #9ccc65;
+    background: rgba(156, 204, 101, 0.14);
+    padding: 1px 8px;
+    border-radius: 8px;
+}
+
+.xz-bt-tag-paired {
+    color: #d8b878;
+    background: rgba(216, 184, 120, 0.14);
+}
+
+.xz-bt-current {
+    font-size: 12.5px;
+    color: #9ccc65;
+}

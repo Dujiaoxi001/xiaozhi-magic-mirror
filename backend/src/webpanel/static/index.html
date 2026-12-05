@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>魔镜控制台</title>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#171c24; --panel2:#1f2630; --line:#2a323d;
+    --text:#e8ecf1; --sub:#8b98a9; --gold:#e8b34b; --green:#57c98b; --red:#e06c6c;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex; flex-direction:column; overflow:hidden;
+    padding-top:env(safe-area-inset-top);
+  }
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 18px 10px;
+  }
+  header h1{font-size:17px; font-weight:600; letter-spacing:.5px}
+  .conn{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--sub)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--sub)}
+  .dot.on{background:var(--green); box-shadow:0 0 8px var(--green)}
+  main{flex:1; overflow-y:auto; padding:4px 16px 96px; -webkit-overflow-scrolling:touch}
+  .page{display:none; animation:fade .18s ease}
+  .page.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  /* 音乐凭证回填页 */
+  .auth-mask{position:fixed; inset:0; background:var(--bg); z-index:50;
+    display:flex; align-items:center; justify-content:center; padding:22px; overflow-y:auto}
+  .auth-box{width:100%; max-width:360px; background:var(--panel); border-radius:var(--radius); padding:24px 20px}
+  .auth-box h3{font-size:17px; margin-bottom:10px}
+  .auth-tip{font-size:12px; color:var(--sub); line-height:1.6; margin-bottom:14px}
+  .auth-box textarea{width:100%; background:var(--panel2); border:1px solid var(--line); border-radius:12px;
+    color:var(--text); padding:12px; font-size:13px; outline:none; resize:vertical; min-height:110px}
+  .auth-status{font-size:12px; color:var(--sub); margin:12px 0}
+  .auth-box button{width:100%; background:var(--gold); color:#1a1405; border:none; border-radius:12px;
+    padding:13px; font-size:15px; font-weight:600; cursor:pointer}
+  .auth-back{display:block; text-align:center; margin-top:14px; font-size:13px; color:var(--sub); text-decoration:none}
+
+  /* 音乐 */
+  .now{background:var(--panel); border-radius:var(--radius); padding:18px 16px; margin-bottom:14px}
+  .now .song{font-size:16px; font-weight:600; margin-bottom:4px; line-height:1.4}
+  .now .state{font-size:12px; color:var(--sub)}
+  .progress{margin-top:14px; height:6px; background:var(--panel2); border-radius:6px; position:relative; cursor:pointer}
+  .progress .bar{height:100%; width:0; background:var(--gold); border-radius:6px}
+  .times{display:flex; justify-content:space-between; font-size:11px; color:var(--sub); margin-top:6px}
+  .controls{display:flex; align-items:center; justify-content:center; gap:26px; margin-top:16px}
+  .ctl{background:none; border:none; color:var(--text); font-size:24px; cursor:pointer; padding:8px; line-height:1}
+  .ctl.big{font-size:30px; color:var(--gold)}
+  .ctl:active{opacity:.6}
+
+  .search{display:flex; gap:8px; margin-bottom:12px}
+  .search input{
+    flex:1; background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    color:var(--text); padding:12px 14px; font-size:15px; outline:none;
+  }
+  .search input:focus{border-color:var(--gold)}
+  .search button{
+    background:var(--gold); color:#1a1405; border:none; border-radius:12px;
+    padding:0 18px; font-size:15px; font-weight:600; cursor:pointer;
+  }
+  .list{display:flex; flex-direction:column; gap:8px}
+  .item{
+    background:var(--panel); border-radius:14px; padding:13px 14px; cursor:pointer;
+    display:flex; flex-direction:column; gap:3px;
+  }
+  .item:active{background:var(--panel2)}
+  .item .t{font-size:15px; font-weight:500}
+  .item .a{font-size:12px; color:var(--sub)}
+  .badge{display:inline-block; font-size:10px; color:var(--sub); border:1px solid var(--line); border-radius:6px; padding:1px 6px; margin-left:6px}
+  .badge.online{color:var(--gold); border-color:var(--gold)}
+  .empty{color:var(--sub); text-align:center; padding:30px 0; font-size:13px}
+
+  /* 音量 */
+  .vol-card{background:var(--panel); border-radius:var(--radius); padding:14px 16px; margin-bottom:14px}
+  .vol-head{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--sub); margin-bottom:10px}
+  .vol-val{margin-left:auto; color:var(--gold); font-weight:600}
+  #volSlider{width:100%; -webkit-appearance:none; appearance:none; height:6px; background:var(--panel2); border-radius:6px; outline:none}
+  #volSlider::-webkit-slider-thumb{-webkit-appearance:none; width:22px; height:22px; border-radius:50%; background:var(--gold); border:none; cursor:pointer}
+  #volSlider::-moz-range-thumb{width:22px; height:22px; border-radius:50%; background:var(--gold); border:none; cursor:pointer}
+
+  /* 对话 */
+  .chat-box{display:flex; flex-direction:column; gap:12px; padding-bottom:14px}
+  .msg{display:flex; max-width:82%}
+  .msg.user{align-self:flex-end}
+  .msg.assistant{align-self:flex-start}
+  .bubble{padding:10px 13px; border-radius:14px; font-size:15px; line-height:1.5; word-break:break-word}
+  .msg.user .bubble{background:var(--gold); color:#1a1405; border-bottom-right-radius:4px}
+  .msg.assistant .bubble{background:var(--panel2); color:var(--text); border-bottom-left-radius:4px}
+  .chat-input{position:fixed; left:0; right:0; bottom:62px; display:flex; gap:8px; padding:10px 16px; background:var(--panel); border-top:1px solid var(--line)}
+  .chat-input input{flex:1; background:var(--panel2); border:1px solid var(--line); border-radius:12px; color:var(--text); padding:12px 14px; font-size:15px; outline:none}
+  .chat-input button{background:var(--gold); color:#1a1405; border:none; border-radius:12px; padding:0 18px; font-size:15px; font-weight:600; cursor:pointer}
+
+  /* 家居 */
+  .ha-empty{text-align:center; color:var(--sub); padding:50px 24px; font-size:14px; line-height:1.8}
+  .ha-empty .big{font-size:34px; margin-bottom:10px}
+  .ha-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .ha-card{background:var(--panel); border-radius:14px; padding:14px}
+  .ha-card .n{font-size:14px; font-weight:500; margin-bottom:8px}
+  .ha-card .s{font-size:12px; color:var(--sub)}
+  .switch{margin-top:10px; display:flex; justify-content:flex-end}
+  .sw{width:46px; height:26px; border-radius:26px; background:var(--panel2); position:relative; cursor:pointer; transition:.2s}
+  .sw.on{background:var(--green)}
+  .sw::after{content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:.2s}
+  .sw.on::after{left:23px}
+  .ha-toolbar{display:flex; gap:10px; margin-bottom:12px}
+  .ha-toolbar a{flex:1; text-align:center; background:var(--panel2); color:var(--gold); border:1px solid var(--line); border-radius:12px; padding:11px; font-size:13px; text-decoration:none}
+  .domain-tag{display:inline-block; font-size:10px; color:var(--sub); border:1px solid var(--line); border-radius:6px; padding:1px 6px; margin-left:6px}
+  .ha-btn{background:var(--gold); color:#1a1405; border:none; border-radius:10px; padding:8px 16px; font-size:13px; font-weight:600; cursor:pointer}
+  .ha-note{color:var(--sub); font-size:11px; line-height:1.7; margin-top:10px; padding:0 2px}
+
+  /* 备忘：待办 + 纪念日 */
+  .board-form{display:flex; gap:8px; margin-bottom:10px}
+  .board-form input{flex:1; background:var(--panel2); border:1px solid var(--line); border-radius:12px; color:var(--text); padding:11px 13px; font-size:14px; outline:none; min-width:0}
+  .board-row2{display:flex; gap:8px; margin-bottom:10px}
+  .board-row2 select{flex:1; background:var(--panel2); border:1px solid var(--line); border-radius:12px; color:var(--text); padding:11px 13px; font-size:14px; min-width:0}
+  .board-row2 button{background:var(--gold); color:#1a1405; border:none; border-radius:12px; padding:0 18px; font-weight:600; cursor:pointer}
+  .board-item{display:flex; align-items:center; gap:10px; background:var(--panel2); border-radius:12px; padding:12px 13px; margin-bottom:8px}
+  .board-check{flex:0 0 auto; font-size:17px; color:var(--sub); width:22px; text-align:center}
+  .board-check.on{color:var(--green)}
+  .board-text{flex:1 1 0; min-width:0; font-size:15px; word-break:break-word}
+  .board-text.done{color:var(--sub); text-decoration:line-through}
+  .board-meta{flex:0 0 auto; font-size:12px; color:var(--sub)}
+  .board-ic{flex:0 0 auto}
+  .board-del{flex:0 0 auto; color:var(--sub); font-size:15px; padding:4px 6px; cursor:pointer}
+  .board-del:active{color:var(--red)}
+
+  /* 底部导航 */
+  nav{
+    position:fixed; left:0; right:0; bottom:0; display:flex;
+    background:var(--panel); border-top:1px solid var(--line);
+    padding:6px 0 calc(6px + env(safe-area-inset-bottom));
+  }
+  nav button{
+    flex:1; background:none; border:none; color:var(--sub); font-size:12px;
+    display:flex; flex-direction:column; align-items:center; gap:3px; cursor:pointer; padding:6px 0;
+  }
+  nav button .ic{font-size:20px}
+  nav button.active{color:var(--gold)}
+
+  /* 访问码弹窗 */
+  .mask{position:fixed; inset:0; background:rgba(0,0,0,.7); display:none; align-items:center; justify-content:center; z-index:50; padding:24px}
+  .mask.show{display:flex}
+  .code-box{background:var(--panel); border-radius:18px; padding:22px; width:100%; max-width:320px}
+  .code-box h3{font-size:16px; margin-bottom:12px}
+  .code-box input{width:100%; background:var(--panel2); border:1px solid var(--line); border-radius:12px; color:var(--text); padding:12px 14px; font-size:15px; outline:none; margin-bottom:14px}
+  .code-box button{width:100%; background:var(--gold); color:#1a1405; border:none; border-radius:12px; padding:12px; font-size:15px; font-weight:600; cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <h1>魔镜控制台</h1>
+  <div class="conn"><span class="dot" id="dot"></span><span id="connText">连接中</span></div>
+</header>
+
+<main>
+  <!-- 音乐 -->
+  <section class="page active" id="page-music">
+    <div class="now">
+      <div class="song" id="nowSong">未在播放</div>
+      <div class="state" id="nowState">—</div>
+      <div class="progress" id="prog"><div class="bar" id="progBar"></div></div>
+      <div class="times"><span id="curTime">0:00</span><span id="durTime">0:00</span></div>
+      <div class="controls">
+        <button class="ctl" id="btnPrev" title="上一首">⏮</button>
+        <button class="ctl big" id="btnPlay" title="播放/暂停">⏯</button>
+        <button class="ctl" id="btnNext" title="下一首">⏭</button>
+        <button class="ctl" id="btnStop" title="停止">⏹</button>
+      </div>
+    </div>
+
+    <div class="vol-card">
+      <div class="vol-head"><span>🔊</span><span>音量</span><span class="vol-val" id="volVal">--</span></div>
+      <input type="range" id="volSlider" min="0" max="100" step="1" value="70">
+    </div>
+
+    <div class="search">
+      <input id="searchInput" placeholder="搜歌曲 / 歌手…" enterkeyhint="search">
+      <button id="btnSearch">搜索</button>
+    </div>
+    <div class="list" id="resultList"><div class="empty">输入关键词搜索歌曲，点选即可播放</div></div>
+  </section>
+
+  <!-- 对话 -->
+  <section class="page" id="page-chat">
+    <div class="chat-box" id="chatBox"></div>
+  </section>
+
+  <!-- 家居 -->
+  <section class="page" id="page-ha">
+    <div id="haBody">
+      <div class="ha-empty">
+        <div class="big">🏠</div>
+        Home Assistant 尚未接入。<br>部署 HA 并在后端配置地址与令牌后，<br>这里可查看和控制智能设备。
+      </div>
+    </div>
+  </section>
+
+  <!-- 备忘：待办 + 生日/纪念日 -->
+  <section class="page" id="page-board">
+    <div class="vol-card">
+      <div class="vol-head"><span>📋</span><span>待办清单</span></div>
+      <div class="search">
+        <input id="todoInput" placeholder="要做的事…" enterkeyhint="send">
+        <button id="btnTodoAdd">添加</button>
+      </div>
+      <div class="list" id="todoList"></div>
+    </div>
+
+    <div class="vol-card">
+      <div class="vol-head"><span>🎂</span><span>生日 / 纪念日</span></div>
+      <div class="board-form">
+        <input id="annivName" placeholder="称呼 / 名称">
+        <input id="annivDate" placeholder="MM-DD 或 YYYY-MM-DD">
+      </div>
+      <div class="board-row2">
+        <select id="annivKind">
+          <option value="birthday">生日</option>
+          <option value="anniversary">纪念日</option>
+        </select>
+        <button id="btnAnnivAdd">添加</button>
+      </div>
+      <div class="list" id="annivList"></div>
+    </div>
+  </section>
+</main>
+
+<div class="chat-input" id="chatInputBar" style="display:none">
+  <input id="chatInput" placeholder="输入消息，发送给魔镜…" enterkeyhint="send">
+  <button id="btnChatSend">发送</button>
+</div>
+
+<nav>
+  <button data-page="music" class="active"><span class="ic">🎵</span>音乐</button>
+  <button data-page="chat"><span class="ic">💬</span>对话</button>
+  <button data-page="board"><span class="ic">📋</span>备忘</button>
+  <button data-page="ha"><span class="ic">🏠</span>家居</button>
+</nav>
+
+<div class="auth-mask" id="authView" style="display:none">
+  <div class="auth-box">
+    <h3 id="authTitle">音乐登录凭证</h3>
+    <p class="auth-tip">在手机浏览器登录对应音乐平台网页后，复制浏览器里的 Cookie 粘贴到下方保存；凭证只保存在本机魔镜上。</p>
+    <textarea id="authCookie" rows="6" placeholder="粘贴 Cookie，形如 name=value; name2=value2"></textarea>
+    <div class="auth-status" id="authStatus"></div>
+    <button id="btnAuthSave">保存凭证</button>
+    <a class="auth-back" href="/">返回面板</a>
+  </div>
+</div>
+
+<div class="mask" id="codeMask">
+  <div class="code-box">
+    <h3>输入访问码</h3>
+    <input id="codeInput" type="password" placeholder="访问码" enterkeyhint="done">
+    <button id="btnCode">进入</button>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let code = localStorage.getItem('wp_code') || '';
+let ws = null, haConfigured = false, haExtUrl = '';
+
+// ---------- 网络封装 ----------
+async function api(path, opts={}){
+  opts.headers = Object.assign({'X-Access-Code': code}, opts.headers||{});
+  const resp = await fetch(path, opts);
+  if(resp.status === 401){ showCode(); throw new Error('401'); }
+  if(!resp.ok) throw new Error('HTTP '+resp.status);
+  const ct = resp.headers.get('content-type')||'';
+  return ct.includes('application/json') ? resp.json() : resp.text();
+}
+function post(path, body){
+  return api(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{})});
+}
+function fmt(s){
+  s = Math.max(0, Math.floor(s||0));
+  return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+}
+
+// ---------- 访问码 ----------
+function showCode(){ $('codeMask').classList.add('show'); }
+$('btnCode').onclick = ()=>{
+  code = $('codeInput').value.trim();
+  localStorage.setItem('wp_code', code);
+  $('codeMask').classList.remove('show');
+  init();
+};
+
+// ---------- 底部导航 ----------
+document.querySelectorAll('nav button').forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    const p = b.dataset.page;
+    document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+    $('page-'+p).classList.add('active');
+    $('chatInputBar').style.display = (p==='chat') ? 'flex' : 'none';
+    if(p==='ha') loadHA();
+    if(p==='board') loadBoard();
+  };
+});
+
+// ---------- 音乐状态 ----------
+let cur = {state:'idle', song:'', position:0, duration:0, progress:0};
+function renderMusic(){
+  $('nowSong').textContent = cur.song || '未在播放';
+  const map = {playing:'播放中', paused:'已暂停', idle:'空闲', unavailable:'播放器未就绪'};
+  $('nowState').textContent = map[cur.state] || cur.state;
+  const pct = cur.duration ? Math.min(100, cur.progress ?? (cur.position/cur.duration*100)) : 0;
+  $('progBar').style.width = pct+'%';
+  $('curTime').textContent = fmt(cur.position);
+  $('durTime').textContent = fmt(cur.duration);
+}
+function applyMusicStatus(d){
+  cur = Object.assign(cur, d||{});
+  renderMusic();
+}
+
+// 进度条跳转
+$('prog').onclick = e=>{
+  const r = $('prog').getBoundingClientRect();
+  const pct = Math.round((e.clientX-r.left)/r.width*100);
+  post('/api/music/seek', {percent:pct}).catch(()=>{});
+};
+
+// 控制按钮
+$('btnPlay').onclick = ()=>{
+  if(cur.state==='playing') post('/api/music/pause'); else post('/api/music/resume');
+};
+$('btnNext').onclick = ()=>post('/api/music/next');
+$('btnPrev').onclick = ()=>post('/api/music/prev');
+$('btnStop').onclick = ()=>post('/api/music/stop');
+
+// ---------- 音量 ----------
+async function loadVolume(){
+  try{
+    const d = await api('/api/volume');
+    $('volSlider').value = d.volume;
+    $('volVal').textContent = d.volume + '%';
+  }catch(e){}
+}
+$('volSlider').addEventListener('input', ()=>{
+  $('volVal').textContent = $('volSlider').value + '%';
+});
+$('volSlider').addEventListener('change', ()=>{
+  const v = parseInt($('volSlider').value, 10);
+  post('/api/volume', {volume:v}).then(d=>{
+    if(d && typeof d.volume === 'number') $('volSlider').value = d.volume;
+  }).catch(()=>{});
+});
+
+// 搜索
+async function doSearch(){
+  const q = $('searchInput').value.trim();
+  if(!q) return;
+  $('resultList').innerHTML = '<div class="empty">搜索中…</div>';
+  try{
+    const data = await api('/api/music/search?q='+encodeURIComponent(q));
+    const list = data.results||[];
+    if(!list.length){ $('resultList').innerHTML='<div class="empty">没有找到相关歌曲</div>'; return; }
+    $('resultList').innerHTML = list.map((r,i)=>{
+      const badge = r.source==='online' ? '<span class="badge online">在线</span>' : '<span class="badge">本地</span>';
+      const dur = r.duration ? fmt(typeof r.duration==='number'?r.duration:0) : '';
+      return `<div class="item" data-i="${i}">
+        <div class="t">${esc(r.title||r.display_name)}${badge}</div>
+        <div class="a">${esc(r.artist||'')}${dur?' · '+dur:''}</div>
+      </div>`;
+    }).join('');
+    [...$('resultList').children].forEach((el,i)=>{
+      el.onclick = ()=>{ const r=list[i]; playSong(r); };
+    });
+  }catch(err){ $('resultList').innerHTML='<div class="empty">搜索失败，请重试</div>'; }
+}
+function playSong(r){
+  if(r.source==='online') post('/api/music/play', {source:'online', ...r});
+  else post('/api/music/play', {source:'local', file_id:r.file_id||r.id});
+}
+$('btnSearch').onclick = doSearch;
+$('searchInput').addEventListener('keydown', e=>{ if(e.key==='Enter') doSearch(); });
+
+// ---------- 对话 ----------
+function addMsg(role, text){
+  const box = $('chatBox');
+  // 本地已立即发送的用户消息，跳过 STT 回推的重复项
+  const last = box.lastElementChild;
+  if(role==='user' && last){
+    const lb = last.querySelector('.bubble');
+    if(lb && lb.textContent===text) return;
+  }
+  const m = document.createElement('div');
+  m.className = 'msg '+role;
+  const b = document.createElement('div');
+  b.className = 'bubble';
+  b.textContent = text||'';
+  m.appendChild(b);
+  box.appendChild(m);
+  box.scrollTop = box.scrollHeight;
+}
+async function sendChat(){
+  const text = $('chatInput').value.trim();
+  if(!text) return;
+  addMsg('user', text);
+  $('chatInput').value='';
+  post('/api/chat', {text}).catch(()=>{});
+}
+$('btnChatSend').onclick = sendChat;
+$('chatInput').addEventListener('keydown', e=>{ if(e.key==='Enter') sendChat(); });
+
+// ---------- 家居 ----------
+const DOMAIN_LABEL = {light:'灯光', switch:'开关', cover:'窗帘', fan:'风扇', climate:'空调', scene:'场景', script:'脚本'};
+const ACTION_DOMAINS = ['scene', 'script'];
+const ON_STATES = ['on', 'open', 'opening', 'playing', 'auto'];
+
+function haIntegrationsUrl(){
+  const base = haExtUrl || `${location.protocol}//${location.hostname}:8123`;
+  return base.replace(/\/$/, '') + '/config/integrations';
+}
+
+async function loadHA(){
+  if(!haConfigured){
+    try{ const h = await api('/api/health'); haConfigured = h.ha_configured; haExtUrl = h.ha_external_url || ''; }catch(e){}
+  }
+  if(!haConfigured) return;
+  const toolbar = `<div class="ha-toolbar"><a href="${haIntegrationsUrl()}" target="_blank" rel="noopener">＋ 添加 / 管理设备</a></div>`;
+  try{
+    const data = await api('/api/ha/entities');
+    const ents = (data.entities||[]).filter(e=>['light','switch','cover','fan','climate','scene','script'].includes(e.domain));
+    if(!ents.length){
+      $('haBody').innerHTML = toolbar + '<div class="ha-empty">暂无可控设备，点击上方按钮在 HA 中接入设备</div>';
+      return;
+    }
+    const cards = ents.map(e=>{
+      const on = ON_STATES.includes(String(e.state));
+      const label = DOMAIN_LABEL[e.domain] || e.domain;
+      let control;
+      if(ACTION_DOMAINS.includes(e.domain)){
+        control = `<div class="switch"><button class="ha-btn" data-e="${e.entity_id}" data-d="${e.domain}">触发</button></div>`;
+      } else if(e.domain === 'climate'){
+        control = `<div class="ha-note">温度/模式请在 HA 面板调节</div>`;
+      } else {
+        control = `<div class="switch"><div class="sw ${on?'on':''}" data-e="${e.entity_id}" data-d="${e.domain}"></div></div>`;
+      }
+      return `<div class="ha-card">
+        <div class="n">${esc(e.name)}<span class="domain-tag">${label}</span></div>
+        <div class="s">${esc(e.state)}</div>
+        ${control}
+      </div>`;
+    }).join('');
+    $('haBody').innerHTML = toolbar + '<div class="ha-grid">' + cards + '</div>';
+
+    document.querySelectorAll('.sw').forEach(sw=>{
+      sw.onclick = ()=>{
+        const ent = sw.dataset.e, dom = sw.dataset.d;
+        const turnOn = !sw.classList.contains('on');
+        const svc = dom==='light' ? 'toggle' : (turnOn?'turn_on':'turn_off');
+        post('/api/ha/service', {domain:dom, service:svc, entity_id:ent}).then(loadHA).catch(()=>{});
+      };
+    });
+    document.querySelectorAll('.ha-btn').forEach(btn=>{
+      btn.onclick = ()=>{
+        post('/api/ha/service', {domain:btn.dataset.d, service:'turn_on', entity_id:btn.dataset.e}).then(loadHA).catch(()=>{});
+      };
+    });
+  }catch(e){ $('haBody').innerHTML='<div class="ha-empty">设备加载失败</div>'; }
+}
+
+// ---------- 备忘：待办 + 纪念日 ----------
+async function loadBoard(){
+  try{
+    const d = await api('/api/board');
+    renderTodos(d.todos||[]);
+    renderAnnivs(d.anniversaries||[]);
+  }catch(e){}
+}
+function renderTodos(list){
+  const box = $('todoList');
+  if(!list.length){ box.innerHTML='<div class="empty">暂无待办，添加一条吧</div>'; return; }
+  box.innerHTML = list.map(t=>`
+    <div class="board-item">
+      <span class="board-check ${t.done?'on':''}" data-id="${t.id}" data-act="toggle">${t.done?'✓':'○'}</span>
+      <span class="board-text ${t.done?'done':''}">${esc(t.text)}</span>
+      <span class="board-del" data-id="${t.id}" data-act="del">✕</span>
+    </div>`).join('');
+  bindBoard(box);
+}
+function renderAnnivs(list){
+  const box = $('annivList');
+  if(!list.length){ box.innerHTML='<div class="empty">暂无纪念日，录入生日/纪念日</div>'; return; }
+  box.innerHTML = list.map(a=>`
+    <div class="board-item">
+      <span class="board-ic">${a.kind==='anniversary'?'💝':'🎂'}</span>
+      <span class="board-text">${esc(a.name)}</span>
+      <span class="board-meta">${esc(a.label||'')}</span>
+      <span class="board-del" data-id="${a.id}" data-act="del-anniv">✕</span>
+    </div>`).join('');
+  bindBoard(box);
+}
+function bindBoard(box){
+  box.querySelectorAll('[data-act]').forEach(el=>{
+    el.onclick = async ()=>{
+      const id = el.dataset.id, act = el.dataset.act;
+      try{
+        if(act==='toggle'){ await post('/api/board/todo/'+id+'/toggle',{}); loadBoard(); }
+        else if(act==='del'){ await api('/api/board/todo/'+id,{method:'DELETE'}); loadBoard(); }
+        else if(act==='del-anniv'){ await api('/api/board/anniv/'+id,{method:'DELETE'}); loadBoard(); }
+      }catch(e){}
+    };
+  });
+}
+$('btnTodoAdd').onclick = async ()=>{
+  const t = $('todoInput').value.trim();
+  if(!t) return;
+  try{ await post('/api/board/todo',{text:t}); $('todoInput').value=''; loadBoard(); }catch(e){}
+};
+$('todoInput').addEventListener('keydown', e=>{ if(e.key==='Enter') $('btnTodoAdd').click(); });
+$('btnAnnivAdd').onclick = async ()=>{
+  const name = $('annivName').value.trim();
+  const date = $('annivDate').value.trim();
+  const kind = $('annivKind').value;
+  if(!name || !date) return;
+  try{
+    await post('/api/board/anniv',{name,date,kind});
+    $('annivName').value=''; $('annivDate').value='';
+    loadBoard();
+  }catch(e){ alert('日期格式应为 MM-DD 或 YYYY-MM-DD'); }
+};
+
+// ---------- WebSocket ----------
+function connectWS(){
+  const proto = location.protocol==='https:'?'wss':'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws?code=${encodeURIComponent(code)}`);
+  ws.onopen = ()=>{ $('dot').classList.add('on'); $('connText').textContent='已连接'; };
+  ws.onclose = ()=>{ $('dot').classList.remove('on'); $('connText').textContent='已断开，重连中…'; setTimeout(connectWS, 2500); };
+  ws.onmessage = ev=>{
+    let msg; try{ msg=JSON.parse(ev.data); }catch(e){ return; }
+    if(msg.type==='music_state') applyMusicStatus(msg.data);
+    else if(msg.type==='chat') addMsg(msg.role||'assistant', msg.text||'');
+  };
+}
+
+function esc(s){ return String(s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// ---------- 音乐凭证回填页 ----------
+const AUTH_SRC = new URLSearchParams(location.search).get('src');
+function authName(s){ return s==='kg' ? '酷狗' : '酷我'; }
+
+async function initAuth(src){
+  $('authTitle').textContent = authName(src) + ' 登录凭证';
+  try{
+    const d = await api('/api/music/auth/status');
+    const c = (d.channels && d.channels[src]) || {};
+    $('authStatus').textContent = c.has_cookie ? `已保存（Cookie 长度 ${c.cookie_len}）` : '尚未保存凭证';
+  }catch(e){}
+  $('btnAuthSave').onclick = async ()=>{
+    const cookie = $('authCookie').value.trim();
+    try{
+      const r = await post('/api/music/auth/save', {source:src, cookie});
+      $('authStatus').textContent = r.has_cookie ? '已保存 ✓' : '已清除凭证';
+    }catch(e){ $('authStatus').textContent = '保存失败，请检查访问码'; }
+  };
+}
+
+// ---------- 初始化 ----------
+async function init(){
+  // 凭证回填页：只渲染表单，不加载主界面 / 不连 WebSocket
+  if(AUTH_SRC==='kw' || AUTH_SRC==='kg'){
+    const main = document.querySelector('main'); if(main) main.style.display='none';
+    const nav = document.querySelector('nav'); if(nav) nav.style.display='none';
+    const cb = $('chatInputBar'); if(cb) cb.style.display='none';
+    $('authView').style.display='flex';
+    await initAuth(AUTH_SRC);
+    return;
+  }
+  try{
+    const h = await api('/api/health');
+    haConfigured = h.ha_configured;
+    haExtUrl = h.ha_external_url || '';
+  }catch(e){ return; }
+  // 拉一次音乐状态
+  api('/api/music/status').then(applyMusicStatus).catch(()=>{});
+  loadVolume();
+  connectWS();
+  // 轮询状态兜底（WS 状态刷新间隔）
+  setInterval(()=>{ if(cur.state!=='idle') api('/api/music/status').then(applyMusicStatus).catch(()=>{}); }, 5000);
+}
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,186 @@
+"""输出混音音量的共享状态。
+
+AudioCodec 在输出回调里读取增益；MCP 音量工具更新同一状态并持久化到
+``AUDIO_OUTPUT``。这样音乐与 TTS 可以独立调节，互不影响，也不需要
+在音频线程里频繁读取配置文件。
+"""
+
+from __future__ import annotations
+
+import threading
+from typing import Any
+
+from src.logging import get_logger
+from src.utils.config_manager import get_config
+
+logger = get_logger()
+
+DEFAULT_DIALOGUE_VOLUME = 70
+DEFAULT_MUSIC_VOLUME = 50
+# 硬件主输出默认保持 100%，由音乐/对话各自的源音量决定听感。
+DEFAULT_SYSTEM_VOLUME = 100
+# 幅度降到 20% 约为 -14dB，听感上才有明显压低；55% 仅约 -5.2dB。
+DEFAULT_MUSIC_DUCK_PCT = 20
+
+
+def _clamp_pct(value: Any, default: int) -> int:
+    try:
+        return max(0, min(100, int(round(float(value)))))
+    except (TypeError, ValueError):
+        return default
+
+
+class OutputVolumeState:
+    """线程安全的输出音量状态；配置未初始化时使用默认值。"""
+
+    def __init__(self) -> None:
+        self._lock = threading.RLock()
+        self._loaded = False
+        self._dialogue_volume = DEFAULT_DIALOGUE_VOLUME
+        self._music_volume = DEFAULT_MUSIC_VOLUME
+        self._system_volume = DEFAULT_SYSTEM_VOLUME
+        self._music_duck_pct = DEFAULT_MUSIC_DUCK_PCT
+
+    def reload(self) -> dict[str, int]:
+        """从当前 ConfigManager 重新加载；未初始化时保留默认值。"""
+        dialogue = DEFAULT_DIALOGUE_VOLUME
+        music = DEFAULT_MUSIC_VOLUME
+        system = DEFAULT_SYSTEM_VOLUME
+        duck = DEFAULT_MUSIC_DUCK_PCT
+        try:
+            cm = get_config()
+            dialogue = _clamp_pct(
+                cm.get_config("AUDIO_OUTPUT.DIALOGUE_VOLUME", dialogue), dialogue
+            )
+            music = _clamp_pct(
+                cm.get_config("AUDIO_OUTPUT.MUSIC_VOLUME", music), music
+            )
+            system = _clamp_pct(
+                cm.get_config("AUDIO_OUTPUT.SYSTEM_VOLUME", system), system
+            )
+            duck = _clamp_pct(
+                cm.get_config("AUDIO_OUTPUT.MUSIC_DUCK_PCT", duck), duck
+            )
+        except Exception as e:
+            logger.debug("输出音量配置尚未就绪，使用默认值: %s", e)
+
+        with self._lock:
+            self._dialogue_volume = dialogue
+            self._music_volume = music
+            self._system_volume = system
+            self._music_duck_pct = duck
+            self._loaded = True
+            return self._snapshot_unlocked()
+
+    def _ensure_loaded(self) -> None:
+        if not self._loaded:
+            self.reload()
+
+    def _snapshot_unlocked(self) -> dict[str, int]:
+        return {
+            "dialogue_volume": self._dialogue_volume,
+            "music_volume": self._music_volume,
+            "system_volume": self._system_volume,
+            "music_duck_pct": self._music_duck_pct,
+        }
+
+    def snapshot(self) -> dict[str, int]:
+        self._ensure_loaded()
+        with self._lock:
+            return self._snapshot_unlocked()
+
+    def set(
+        self,
+        *,
+        dialogue_volume: int | None = None,
+        music_volume: int | None = None,
+        system_volume: int | None = None,
+        music_duck_pct: int | None = None,
+        persist: bool = True,
+    ) -> dict[str, Any]:
+        """更新音量；默认同时写入配置文件。"""
+        self._ensure_loaded()
+        with self._lock:
+            updates: dict[str, int] = {}
+            if dialogue_volume is not None:
+                updates["AUDIO_OUTPUT.DIALOGUE_VOLUME"] = _clamp_pct(
+                    dialogue_volume, self._dialogue_volume
+                )
+            if music_volume is not None:
+                updates["AUDIO_OUTPUT.MUSIC_VOLUME"] = _clamp_pct(
+                    music_volume, self._music_volume
+                )
+            if system_volume is not None:
+                updates["AUDIO_OUTPUT.SYSTEM_VOLUME"] = _clamp_pct(
+                    system_volume, self._system_volume
+                )
+            if music_duck_pct is not None:
+                updates["AUDIO_OUTPUT.MUSIC_DUCK_PCT"] = _clamp_pct(
+                    music_duck_pct, self._music_duck_pct
+                )
+
+            if updates and persist:
+                try:
+                    if not get_config().update_configs(updates):
+                        return {
+                            "ok": False,
+                            "message": "音量设置失败：配置无法保存",
+                            "volumes": self._snapshot_unlocked(),
+                        }
+                except Exception as e:
+                    logger.error("保存输出音量配置失败: %s", e, exc_info=True)
+                    return {
+                        "ok": False,
+                        "message": f"音量设置失败：{e}",
+                        "volumes": self._snapshot_unlocked(),
+                    }
+
+            if "AUDIO_OUTPUT.DIALOGUE_VOLUME" in updates:
+                self._dialogue_volume = updates["AUDIO_OUTPUT.DIALOGUE_VOLUME"]
+            if "AUDIO_OUTPUT.MUSIC_VOLUME" in updates:
+                self._music_volume = updates["AUDIO_OUTPUT.MUSIC_VOLUME"]
+            if "AUDIO_OUTPUT.SYSTEM_VOLUME" in updates:
+                self._system_volume = updates["AUDIO_OUTPUT.SYSTEM_VOLUME"]
+            if "AUDIO_OUTPUT.MUSIC_DUCK_PCT" in updates:
+                self._music_duck_pct = updates["AUDIO_OUTPUT.MUSIC_DUCK_PCT"]
+
+            snapshot = self._snapshot_unlocked()
+            logger.info(
+                "输出音量已更新：系统=%d%%，对话=%d%%，音乐=%d%%，对话期间音乐=平时的%d%%",
+                snapshot["system_volume"],
+                snapshot["dialogue_volume"],
+                snapshot["music_volume"],
+                snapshot["music_duck_pct"],
+            )
+            return {"ok": True, "message": "", "volumes": snapshot}
+
+    @property
+    def dialogue_gain(self) -> float:
+        self._ensure_loaded()
+        with self._lock:
+            return self._dialogue_volume / 100.0
+
+    @property
+    def music_gain(self) -> float:
+        self._ensure_loaded()
+        with self._lock:
+            # 音乐文件电平差异大（实测 mean -23.4 ~ -8.2dB），TTS 源码更响。
+            # 三次曲线保留低档位细腻度，100% 提供 1.8 倍补偿；AudioCodec
+            # 随后做柔性限幅，提升平均响度但不允许峰值超过满刻度。
+            level = self._music_volume / 100.0
+            return 1.8 * level * level * level
+
+    @property
+    def system_volume(self) -> int:
+        self._ensure_loaded()
+        with self._lock:
+            return self._system_volume
+
+    @property
+    def music_duck_gain(self) -> float:
+        self._ensure_loaded()
+        with self._lock:
+            return self._music_duck_pct / 100.0
+
+
+output_volume = OutputVolumeState()

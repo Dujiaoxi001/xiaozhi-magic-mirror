@@ -1,0 +1,320 @@
+/* MMM-XiaoZhi 竖屏布局样式（1366×768 竖放：可视约 768 宽 × 1366 高） */
+
+.xz-wrap {
+    box-sizing: border-box;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 14px;
+    padding: 28px 26px;
+    pointer-events: none;
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: #fff;
+    z-index: 50;
+}
+
+/* ---------- 底部组：音乐面板在上，对话内容贴最底 ---------- */
+.xz-bottom {
+    margin-top: auto;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+
+/* ---------- 顶部状态条 ---------- */
+.xz-statusbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    align-self: flex-start;
+    background: rgba(20, 28, 44, 0.55);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    padding: 9px 18px;
+    border-radius: 999px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+}
+
+.xz-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #6b7c99;
+}
+
+.xz-dot.xz-listening {
+    background: #ffb74d;
+    animation: xz-pulse 0.9s infinite;
+}
+
+.xz-dot.xz-speaking {
+    background: #66bb6a;
+    animation: xz-pulse 1.2s infinite;
+}
+
+.xz-dot.xz-idle {
+    animation: xz-breathe 2.6s infinite;
+}
+
+.xz-status-label {
+    font-size: 16px;
+    letter-spacing: 1px;
+    color: #e8eef7;
+}
+
+.xz-conn {
+    font-size: 13px;
+    padding-left: 10px;
+    border-left: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.xz-conn-on { color: #9ccc65; }
+.xz-conn-off { color: #ef5350; }
+
+/* ---------- 中间对话区 ---------- */
+.xz-center {
+    position: relative;
+    flex: 0 0 auto;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 8px;
+}
+
+/* 聆听时的扩散光环 */
+.xz-aura {
+    position: absolute;
+    width: 360px;
+    height: 360px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 183, 77, 0.0);
+    opacity: 0;
+    pointer-events: none;
+}
+
+.xz-aura-on {
+    border-color: rgba(255, 183, 77, 0.55);
+    opacity: 1;
+    animation: xz-aura 1.6s ease-out infinite;
+}
+
+.xz-dialog {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    text-align: center;
+}
+
+.xz-hint {
+    font-size: 26px;
+    font-weight: 300;
+    letter-spacing: 2px;
+    color: rgba(255, 255, 255, 0.42);
+}
+
+.xz-sub {
+    max-width: 72vw;
+    font-size: 30px;
+    font-weight: 400;
+    line-height: 1.5;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    text-align: center;
+}
+
+.xz-sub-user {
+    color: #d6ebff;
+}
+
+.xz-sub-xiaozhi {
+    color: #eaffea;
+}
+
+/* ---------- 音乐面板（唱片卡片播放器） ---------- */
+.xz-music {
+    align-self: center;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(30, 40, 62, 0.74), rgba(15, 22, 37, 0.64));
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42);
+    max-width: 86vw;
+}
+
+/* 唱片封面 */
+.xz-music-cover {
+    width: 58px;
+    height: 58px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #3a4a6b, #182238 72%);
+    border: 2px solid rgba(255, 183, 77, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.xz-music-cover-hole {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #0e1626;
+    border: 2px solid rgba(255, 255, 255, 0.16);
+}
+
+.xz-music-cover--spin {
+    animation: xz-cover-spin 6s linear infinite;
+}
+
+@keyframes xz-cover-spin {
+    to { transform: rotate(360deg); }
+}
+
+.xz-music-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+}
+
+.xz-music-song {
+    font-size: 17px;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.xz-music-lyric {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.6);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.xz-music-spec {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 18px;
+}
+
+.xz-music-spec-bar {
+    width: 3px;
+    height: 10%;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #ffd98a 0%, #ff9d5c 55%, #ff7a4d 100%);
+    box-shadow: 0 0 5px rgba(255, 150, 90, 0.35);
+    transition: opacity 0.25s;
+}
+
+.xz-music-progress {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+}
+
+.xz-music-bar {
+    flex: 1;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.16);
+    overflow: hidden;
+}
+
+.xz-music-bar-inner {
+    height: 100%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #ffb74d, #ff8a65);
+}
+
+.xz-music-time {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.62);
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+}
+
+/* ---------- 动画 ---------- */
+@keyframes xz-pulse {
+    0% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.35); opacity: 0.6; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes xz-breathe {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+}
+
+@keyframes xz-aura {
+    0% { transform: scale(0.55); opacity: 0.9; }
+    100% { transform: scale(1.25); opacity: 0; }
+}
+
+/* ---------- 天气图标：墨迹风 SVG + 轻浮动动画 ---------- */
+.xz-wx-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+/* 隐藏 WeatherIcon 字体伪元素，避免旧字形叠在 SVG 上 */
+.xz-wx-icon::before,
+.xz-wx-icon::after {
+    content: none !important;
+}
+
+.xz-wx-svg {
+    width: 1.7em;
+    height: 1.7em;
+    display: block;
+    animation: xz-wx-float 3.2s ease-in-out infinite;
+}
+
+/* 当前主天气大图标 */
+.type-temp .xz-wx-svg {
+    width: 2.6em;
+    height: 2.6em;
+}
+
+/* 预报行小图标 */
+small .weather-icon .xz-wx-svg {
+    width: 1.4em;
+    height: 1.4em;
+}
+
+@keyframes xz-wx-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+}
+
+/* 横屏（宽屏）回退：收窄气泡宽度 */
+@media (min-width: 900px) {
+    .xz-sub { max-width: 62%; font-size: 24px; }
+    .xz-sub-xiaozhi { max-width: 78%; }
+    .xz-hint { font-size: 22px; }
+}
