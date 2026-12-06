@@ -1,8 +1,8 @@
 {
     "_comment": "MMM-XiaoZhi 模块配置文件 — 根据实际环境修改路径",
-    "py_xiaozhi_path": "~/py-xiaozhi",
-    "python_executable": "~/py-xiaozhi/.venv/bin/python",
-    "xiaozhi_config_override": {
+    "py_xiaozhi_path": "/home/raspberry/py-xiaozhi",
+    "python_executable": "/home/raspberry/py-xiaozhi/venv/bin/python",
+     "xiaozhi_config_override": {
         "WAKE_WORD_OPTIONS": {
             "WAKE_WORD": "小智小智",
             "WAKE_WORD_LANG": "zh",

@@ -32,6 +32,7 @@ xiaozhi-magic-mirror/
 │   ├── python_bridge/      # 桥接后端 launcher
 │   ├── scripts/ styles/ tests/ sounds/
 ├── config.example.json     # 后端配置模板（复制为 config.json 后填凭证）
+├── skills/                 # 给 AI Agent 复用的开发/排障技能（见下节）
 └── LICENSE
 ```
 
@@ -83,6 +84,15 @@ npm install
 cp .env.example .env   # 按需填写 platform / PORT / 设备标识等
 # 按其 README 启动本地服务
 ```
+
+## AI 辅助技能（skills/）
+
+`skills/raspberry-voice-magic-mirror/` 是一套可复用的 Agent 技能，沉淀了本魔镜从搭建、模块开发、音频链路、音乐源接入、性能归因到开源发布的完整流程与踩坑结论。它不参与魔镜运行，仅供 AI 助手在复刻同类项目或排障时调用。
+
+- **结构**：`SKILL.md`（总览、开发阶段、操作约定、参考导航）+ `references/`（架构目录、音频链路、音乐源、性能排障、构建发布五份参考）。
+- **安装到自己的 Agent**：把 `skills/raspberry-voice-magic-mirror/` 整个文件夹复制到 Agent 工作区的 `.user_skills/` 目录下（即 `.user_skills/raspberry-voice-magic-mirror/`），重启/刷新会话后即可按描述自动触发。
+- **触发场景**：从零搭建语音魔镜、开发天气/日历/提醒/新闻/音乐卡片、排查唤醒与上下行音频、混音闪避、音乐卡顿断续、电流背景噪音、高 CPU 占用、接入多通道音乐源、蓝牙配对与音量控制、发布前敏感扫描。
+- 技能内不含任何账号、凭证、内网地址或硬件 MAC；路径均为通用占位说明。
 
 ## 需要自行填写的凭证（仓库不含任何账号信息）
 

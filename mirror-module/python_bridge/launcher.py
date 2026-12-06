@@ -50,6 +50,7 @@ def _setup_path() -> str:
         env_path,
         str(project_root / "py-xiaozhi"),
         str(Path.home() / "py-xiaozhi"),
+        "/home/raspberry/py-xiaozhi",
     ]
     for c in candidates:
         if c and Path(c, "main.py").exists():

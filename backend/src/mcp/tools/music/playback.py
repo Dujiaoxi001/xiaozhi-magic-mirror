@@ -97,6 +97,8 @@ class PlaybackEngine:
         self._spec_buf = np.array([], dtype=np.float32)
         self._spec_last = 0.0
         self._spec_smooth = [0.0] * 24
+        # 预计算 1024 点 Hanning 窗，避免每帧重复生成
+        self._spec_window = np.hanning(1024).astype(np.float32)
         # 频段 AGC：各段近期平均能量，用于消除低频天然占优造成的左右倾斜
         self._spec_band_avg: list[float] | None = None
         # 进度上报节流时间戳
@@ -635,6 +637,12 @@ class PlaybackEngine:
                     await self._handle_playback_finished()
                     break
 
+                # 统一做一次下混与类型转换，频谱与写码复用，避免重复 mean/astype
+                if audio_data.ndim > 1:
+                    audio_data = audio_data.mean(axis=1, dtype=np.float32)
+                if audio_data.dtype != np.float32:
+                    audio_data = audio_data.astype(np.float32)
+
                 await self._maybe_emit_spectrum(audio_data)
                 await self._write_to_audio_codec(audio_data)
         except asyncio.CancelledError:
@@ -647,10 +655,6 @@ class PlaybackEngine:
             audio_codec = self._get_audio_codec()
             if not audio_codec:
                 return
-            if pcm_data.ndim > 1:
-                pcm_data = pcm_data.mean(axis=1, dtype=np.float32)
-            if pcm_data.dtype != np.float32:
-                pcm_data = pcm_data.astype(np.float32)
             await audio_codec.write_pcm_direct(pcm_data)
         except Exception as e:
             logger.error(f"写入 AudioCodec 失败: {e}", exc_info=True)
@@ -658,25 +662,18 @@ class PlaybackEngine:
     async def _maybe_emit_spectrum(self, pcm_data: np.ndarray) -> None:
         """采集 PCM 能量，节流计算 24 柱频谱并推给前端。"""
         try:
-            if pcm_data.ndim > 1:
-                pcm_data = pcm_data.mean(axis=1, dtype=np.float32)
-            if pcm_data.dtype != np.float32:
-                pcm_data = pcm_data.astype(np.float32)
-
             self._spec_buf = np.concatenate([self._spec_buf, pcm_data])
             now = time.monotonic()
-            if now - self._spec_last < 0.08:
+            if now - self._spec_last < 0.15:
                 return
-            if len(self._spec_buf) < 512:
+            if len(self._spec_buf) < 1024:
                 return
             self._spec_last = now
 
-            n = 1024
-            frame = self._spec_buf[-n:]
+            frame = self._spec_buf[-1024:]
             self._spec_buf = np.array([], dtype=np.float32)
 
-            window = np.hanning(len(frame))
-            win = frame * window
+            win = frame * self._spec_window
             spec = np.abs(np.fft.rfft(win))
 
             bands = 24

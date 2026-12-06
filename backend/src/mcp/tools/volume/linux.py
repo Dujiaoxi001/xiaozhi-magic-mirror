@@ -134,8 +134,19 @@ class LinuxVolumeBackend:
     # ---------- pactl ----------
     def _get_pactl(self) -> int:
         try:
+            default = _run_command(["pactl", "get-default-sink"])
+            sink = default.stdout.strip() if default and default.returncode == 0 else ""
             result = _run_command(["pactl", "list", "sinks"])
             if result and result.returncode == 0:
+                # 优先解析默认 sink（蓝牙/板载跟随切换），避免读到列表里第一条其他声卡
+                if sink:
+                    block = result.stdout.split("Name: " + sink)
+                    if len(block) > 1:
+                        match = re.search(r"Volume:.*?(\d+)%", block[1])
+                        if match:
+                            volume = int(match.group(1))
+                            logger.debug(f"pactl获取音量成功: {volume}% ({sink})")
+                            return volume
                 for line in result.stdout.split("\n"):
                     if "Volume:" in line:
                         match = re.search(r"(\d+)%", line)

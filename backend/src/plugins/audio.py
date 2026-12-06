@@ -33,11 +33,11 @@ MAX_CONCURRENT_AUDIO_SENDS = 4
 # wireplumber 把默认 sink 切到哪个，这里就调哪个的音量；换硬件无需再改代码。
 _VOLUME_TARGET = "@DEFAULT_SINK@"
 # 启动时把默认输出设备固定到满幅，避免唤醒提示音/语音/音乐被系统层默认音量压低
-_BOOT_VOLUME_PCT = 100
-_VOLUME_START_PCT = 75      # 起始系统音量：响铃即听得见
+_BOOT_VOLUME_PCT = 70
+_VOLUME_START_PCT = 65      # 起始系统音量：响铃即听得见
 _VOLUME_HOLD_S = 3.0        # 前 3 秒保持起始音量
 _VOLUME_RAMP_S = 10.0       # 之后 10 秒内升到上限（快速叫醒）
-_VOLUME_CEIL_PCT = 95       # 封顶：不到 100%，不盖住人声、不影响唤醒
+_VOLUME_CEIL_PCT = 80       # 封顶：不到 100%，不盖住人声、不影响唤醒
 _VOLUME_DUCK_PCT = 60       # 用户语音交互时临时压低（仍听得见闹钟）
 _VOLUME_TTS_PCT = 70        # TTS 播报时临时压低
 _VOLUME_DUCK_MAX_S = 8.0    # duck 最长持续秒数；超时无条件恢复渐强，防止状态机卡死
@@ -116,6 +116,8 @@ class AudioPlugin(Plugin):
             self.codec.set_encoded_callback(self._on_encoded_audio)
             # 快速状态切换时事件可能丢失，给混音器注入权威状态读取函数兜底。
             self.codec.set_state_provider(ctx.get_device_state)
+            # 待机未开上行通道时跳过 Opus 编码，省常驻编码开销。
+            self.codec.set_capture_provider(self._should_encode_microphone)
 
             from src.core.event_bus import Events
 
@@ -726,3 +728,16 @@ class AudioPlugin(Plugin):
                 f"判断是否发送麦克风音频失败，默认不发送: {e}", exc_info=True
             )
             return False
+
+    def _should_encode_microphone(self) -> bool:
+        """判断是否需要对麦克风帧做 Opus 编码（与上行发送门控对齐）。
+
+        待机监听唤醒词期间通道未开，返回 False，输入回调跳过编码；
+        判定异常时默认编码，避免门控抖动导致语音上行静默。
+        """
+        try:
+            if not self._ctx.is_audio_channel_opened():
+                return False
+            return self._should_send_microphone_audio()
+        except Exception:
+            return True

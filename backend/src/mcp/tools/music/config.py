@@ -45,10 +45,10 @@ def load_music_config() -> dict:
     cm = get_config()
     pick = _cfg_str
 
-    # 各通道开关：默认酷我、酷狗都启用
-    channels = _cfg_dict(cm, "MUSIC.CHANNELS", {"kw": True, "kg": True})
+    # 各通道开关：默认网易云优先，酷狗次之，酷我保底
+    channels = _cfg_dict(cm, "MUSIC.CHANNELS", {"wy": True, "kg": True, "kw": True})
     # 各通道登录凭证（Cookie/Token），只存本机，不向前端明文回传
-    credentials = _cfg_dict(cm, "MUSIC.CREDENTIALS", {"kw": {}, "kg": {}})
+    credentials = _cfg_dict(cm, "MUSIC.CREDENTIALS", {"kw": {}, "kg": {}, "wy": {}})
 
     return {
         "SEARCH_URL": pick(cm, "MUSIC.SEARCH_URL", DEFAULT_SEARCH_URL),
@@ -57,7 +57,7 @@ def load_music_config() -> dict:
         "URL_API_KG": pick(cm, "MUSIC.URL_API_KG", DEFAULT_URL_API_KG),
         "URL_API_KEY": pick(cm, "MUSIC.URL_API_KEY", DEFAULT_URL_API_KEY),
         "LYRICS_URL": pick(cm, "MUSIC.LYRICS_URL", DEFAULT_LYRICS_URL),
-        "DEFAULT_SOURCE": pick(cm, "MUSIC.DEFAULT_PLATFORM", "kw") or "kw",
+        "DEFAULT_SOURCE": pick(cm, "MUSIC.DEFAULT_PLATFORM", "wy") or "wy",
         "DEFAULT_BR": pick(cm, "MUSIC.DEFAULT_QUALITY", "320k") or "320k",
         "SEARCH_LIMIT": 12,
         "CHANNELS": channels,

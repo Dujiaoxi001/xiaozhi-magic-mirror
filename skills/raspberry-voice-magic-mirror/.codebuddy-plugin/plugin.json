@@ -1,0 +1,22 @@
+{
+  "name": "raspberry-voice-magic-mirror",
+  "version": "1.0.0",
+  "description": "树莓派（4B）语音智能魔镜的搭建、模块开发、音频链路与性能排障指南。基于 MagicMirror 前端 + Python 小智(xiaozhi)语音后端 + 蓝牙 A2DP 音箱的双进程架构。覆盖复刻搭建、天气/日历/提醒/新闻/音乐卡片开发、语音唤醒与上下行音频排查、混音闪避、音乐卡顿断续、电流背景噪音、高 CPU 占用、多通道音乐源接入、蓝牙配对与音量控制、开源发布敏感扫描。",
+  "description_zh": "树莓派语音智能魔镜：搭建、模块开发、音频链路与性能排障技能。",
+  "description_en": "Build, module development, audio pipeline and performance troubleshooting guide for a Raspberry Pi voice magic mirror (MagicMirror frontend + Python xiaozhi backend + Bluetooth A2DP speaker).",
+  "author": {
+    "name": "Community"
+  },
+  "keywords": [
+    "树莓派",
+    "语音魔镜",
+    "MagicMirror",
+    "xiaozhi",
+    "语音唤醒",
+    "音频链路",
+    "蓝牙音箱",
+    "音乐源",
+    "性能排障"
+  ],
+  "category": "skill"
+}

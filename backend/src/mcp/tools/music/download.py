@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Mapping
 from urllib.parse import urlencode, urlparse
 
@@ -40,6 +41,17 @@ _DEFAULT_DEAD_URL_API = "https://lxmusicapi.onrender.com"
 _SUBPROCESS_KW = (
     {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
 )
+
+# 网易云通道：pycloudmusic 异步库；未安装时 wy 通道静默停用
+try:
+    from pycloudmusic.ahttp import _post_url as _wy_post_url
+
+    _WY_AVAILABLE = True
+except Exception:  # pragma: no cover - 依赖缺失兜底
+    _wy_post_url = None
+    _WY_AVAILABLE = False
+
+_WY_PLAY_URL = "https://interface3.music.163.com/api/song/enhance/player/url"
 
 
 class MusicDownloader:
@@ -456,6 +468,33 @@ class MusicDownloader:
                 break
         return None, last_reason
 
+    async def _resolve_via_netease(self, hit: Any) -> tuple[str | None, str | None]:
+        """走网易云官方接口取直链；hit 需带 raw_id/song_id（网易云歌曲 id）。"""
+        if not _WY_AVAILABLE:
+            return None, "网易云解析库未安装"
+        sid = getattr(hit, "raw_id", "") or getattr(hit, "song_id", "")
+        if not sid:
+            return None, "缺少网易云歌曲 id"
+
+        try:
+            data = await asyncio.wait_for(
+                _wy_post_url(_WY_PLAY_URL, {"ids": f"[{sid}]", "br": 320000}),
+                timeout=_SINGLE_RESOLVE_S,
+            )
+        except asyncio.TimeoutError:
+            return None, "网易云解析响应超时"
+        except Exception as e:
+            return None, f"网易云解析异常: {e}"
+
+        if not isinstance(data, dict) or data.get("code") != 200:
+            return None, "网易云接口返回错误"
+        item = (data.get("data") or [{}])[0]
+        real_url = item.get("url")
+        if real_url:
+            logger.info(f"网易云解析成功: {real_url[:80]}...")
+            return real_url, None
+        return None, "该曲目无免费音源（可能为 VIP/付费）"
+
     # 预检判定：搜索列表前置过滤收费/无音源曲。
     # 实测搜索字段与 privilege/lite 特权标记均不可靠，唯一可信信号是解析是否返免费直链；
     # 风控/超时/网络异常归为“不确定”，保留候选，避免误杀免费翻唱。
@@ -476,6 +515,8 @@ class MusicDownloader:
 
         if source == "kg":
             ok, reason = await self._probe_kg(hit)
+        elif source == "wy":
+            ok, reason = await self._probe_wy(hit)
         else:
             ok, reason = await self._probe_kw(hit)
 
@@ -501,6 +542,15 @@ class MusicDownloader:
             return False, reason
         return True, "unverified"
 
+    async def _probe_wy(self, hit: Any) -> tuple[bool, str]:
+        url, reason = await self._resolve_via_netease(hit)
+        if url:
+            return True, ""
+        reason = reason or ""
+        if any(k in reason for k in self._PROBE_UNVERIFIED_KEYWORDS):
+            return True, "unverified"
+        return False, reason
+
     async def resolve_play_url(
         self, api_url: str, *, song_id: str | None = None
     ) -> str | None:
@@ -525,6 +575,20 @@ class MusicDownloader:
         # 酷我官方优先（实测 0.2~0.3s 且稳定）；第三方直链 API 仅作兜底
         self.last_error = None
         reasons: list[str] = []
+
+        # 网易云占位地址 wy://<id>：直接走网易云解析，不走酷我/第三方模板
+        if api_url.startswith("wy://"):
+            wy_id = api_url[5:].strip()
+            if wy_id:
+                tmp = SimpleNamespace(raw_id=wy_id, song_id=wy_id)
+                real_url, reason = await self._resolve_via_netease(tmp)
+                if real_url:
+                    return real_url
+                if reason:
+                    reasons.append(reason)
+            self.last_error = "；".join(reasons[:3]) if reasons else "网易云曲目无可用音源"
+            logger.error(f"未能解析播放 URL: {self.last_error}")
+            return None
 
         sid = song_id
         if not sid or sid == "unknown":
@@ -579,6 +643,23 @@ class MusicDownloader:
             label = getattr(hit, "display_name", sid)
             source = getattr(hit, "source", "kw") or "kw"
             tried += 1
+
+            # 0) 网易云候选：走官方接口取直链（优先源）
+            if source == "wy" and time.monotonic() < deadline:
+                remaining = deadline - time.monotonic()
+                try:
+                    real_url, reason = await asyncio.wait_for(
+                        self._resolve_via_netease(hit),
+                        timeout=min(remaining, _SINGLE_RESOLVE_S),
+                    )
+                except asyncio.TimeoutError:
+                    real_url, reason = None, "网易云解析响应超时"
+                if real_url:
+                    logger.info(f"在线候选可用(网易云): {label} ({sid})")
+                    return real_url, hit, None
+                if reason:
+                    reasons.append(f"{label}: {reason}")
+                continue
 
             # 1) 酷我官方试听优先（仅酷我候选；酷狗无对应官方免签名接口）
             if source == "kw":

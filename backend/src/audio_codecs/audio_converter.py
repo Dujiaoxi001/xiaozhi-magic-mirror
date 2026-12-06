@@ -1,5 +1,3 @@
-from collections import deque
-
 import numpy as np
 import soxr
 
@@ -19,8 +17,8 @@ class AudioConverter:
         """初始化转换器"""
         self.input_resampler = None
         self.output_resampler = None
-        self._input_buffer = deque()
-        self._output_buffer = deque()
+        self._input_buffer = np.array([], dtype=np.float32)
+        self._output_buffer = np.array([], dtype=np.float32)
         self.needs_input_downmix = False
         self.needs_output_upmix = False
         self.input_channels = 1
@@ -102,15 +100,18 @@ class AudioConverter:
         if self.input_resampler:
             resampled = self.input_resampler.resample_chunk(audio, last=False)
             if len(resampled) > 0:
-                self._input_buffer.extend(resampled)
+                self._input_buffer = np.concatenate(
+                    [self._input_buffer, np.asarray(resampled, dtype=np.float32).ravel()]
+                )
 
             # 累积到目标大小
             if len(self._input_buffer) < target_size:
                 return None
 
-            # 取出一帧
-            frame_data = [self._input_buffer.popleft() for _ in range(target_size)]
-            return np.array(frame_data, dtype=np.float32)
+            # 取出一帧（numpy 切片，避免逐样本出队的 Python 循环）
+            frame_data = self._input_buffer[:target_size]
+            self._input_buffer = self._input_buffer[target_size:]
+            return frame_data.astype(np.float32, copy=False)
 
         return audio
 
@@ -130,14 +131,17 @@ class AudioConverter:
         if self.output_resampler:
             resampled = self.output_resampler.resample_chunk(audio, last=False)
             if len(resampled) > 0:
-                self._output_buffer.extend(resampled)
+                self._output_buffer = np.concatenate(
+                    [self._output_buffer, np.asarray(resampled, dtype=np.float32).ravel()]
+                )
 
             # 取出目标帧数
             if len(self._output_buffer) < target_frames:
                 return None
 
-            frame_data = [self._output_buffer.popleft() for _ in range(target_frames)]
-            audio = np.array(frame_data, dtype=np.float32)
+            frame_data = self._output_buffer[:target_frames]
+            self._output_buffer = self._output_buffer[target_frames:]
+            audio = frame_data.astype(np.float32, copy=False)
 
         # 2. 上混（使用 audio_utils）
         if self.needs_output_upmix:
@@ -156,8 +160,9 @@ class AudioConverter:
         if available == 0:
             return None
 
-        frame_data = [self._output_buffer.popleft() for _ in range(available)]
-        audio = np.array(frame_data, dtype=np.float32)
+        frame_data = self._output_buffer[:available]
+        self._output_buffer = self._output_buffer[available:]
+        audio = frame_data.astype(np.float32, copy=False)
 
         if self.needs_output_upmix:
             audio = upmix_mono_to_channels(audio, self.output_channels)
@@ -168,12 +173,12 @@ class AudioConverter:
 
     def clear_output_buffer(self):
         """只清空输出缓冲区（用于 TTS 停止时防回声，不影响输入管线）"""
-        self._output_buffer.clear()
+        self._output_buffer = np.array([], dtype=np.float32)
 
     def clear_buffers(self):
         """清空缓冲区"""
-        self._input_buffer.clear()
-        self._output_buffer.clear()
+        self._input_buffer = np.array([], dtype=np.float32)
+        self._output_buffer = np.array([], dtype=np.float32)
         logger.debug("音频转换器缓冲区已清空")
 
     def close(self):

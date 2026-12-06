@@ -24,7 +24,7 @@ from .cache import MusicCache
 from .config import load_music_config
 from .download import MusicDownloader
 from .local_library import LocalLibrary
-from .lyrics import fetch_kuwo_lyrics, format_lyric_display, lyric_at
+from .lyrics import fetch_kuwo_lyrics, fetch_netease_lyrics, format_lyric_display, lyric_at
 from .online_search import search_all, search_songs
 from .playback import PlaybackDeps, PlaybackEngine
 
@@ -365,7 +365,9 @@ class MusicPlayer:
         eng.album = getattr(hit, "album", "") or ""
         eng.cover = getattr(hit, "cover", "") or ""
         self.current_url = media_url
-        await self._fetch_lyrics(hit.song_id)
+        await self._fetch_lyrics(
+            hit.song_id, source=getattr(hit, "source", "kw")
+        )
 
         success = await eng.play_url(hit.api_url, pre_resolved_url=media_url)
         if success:
@@ -586,13 +588,16 @@ class MusicPlayer:
         await self._bus.emit_lyrics_update(display, self.lyrics[idx][0])
         logger.debug(f"显示歌词: {text}")
 
-    async def _fetch_lyrics(self, song_id: str):
+    async def _fetch_lyrics(self, song_id: str, source: str = "kw"):
         eng = self._engine
-        self.lyrics = await fetch_kuwo_lyrics(
-            song_id,
-            lyrics_url=self.config["LYRICS_URL"],
-            headers=self.config["HEADERS"],
-        )
+        if source == "wy":
+            self.lyrics = await fetch_netease_lyrics(song_id)
+        else:
+            self.lyrics = await fetch_kuwo_lyrics(
+                song_id,
+                lyrics_url=self.config["LYRICS_URL"],
+                headers=self.config["HEADERS"],
+            )
         if eng.total_duration == 0 and self.lyrics:
             last_time, _ = self.lyrics[-1]
             eng.total_duration = last_time + 5.0

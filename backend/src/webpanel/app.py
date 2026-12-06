@@ -130,26 +130,94 @@ def build_app(container: Any, cfg: Dict[str, Any]) -> FastAPI:
             "paused": player.paused,
         }
 
-    # ----- 系统音量（与 audio.py 同一 amixer 通道：USB 声卡 card3 PCM） -----
+    # ----- 系统音量：跟随 Pulse/PipeWire 默认输出设备（蓝牙/板载自动切换） -----
+    # amixer card3 PCM 仅作最后兜底；蓝牙音箱等外接 sink 走 wpctl/pactl 默认 sink。
     _VOLUME_CARD = "3"
     _VOLUME_CONTROL = "PCM"
 
+    def _volume_tool_available(cmd: str) -> bool:
+        import shutil
+
+        return shutil.which(cmd) is not None
+
     def _read_volume() -> Optional[int]:
+        # 1) wpctl 默认音频 sink（PipeWire/WirePlumber 首选）
+        if _volume_tool_available("wpctl"):
+            try:
+                r = subprocess.run(
+                    ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"],
+                    capture_output=True, text=True, timeout=2,
+                )
+                if r.returncode == 0:
+                    m = re.search(r"Volume:\s*([0-9.]+)", r.stdout)
+                    if m:
+                        return int(round(float(m.group(1)) * 100))
+            except Exception as e:
+                logger.warning("wpctl 读取音量失败: %s", e)
+
+        # 2) pactl 默认 sink：先取默认 sink 名，再解析其音量段
+        if _volume_tool_available("pactl"):
+            try:
+                d = subprocess.run(
+                    ["pactl", "get-default-sink"],
+                    capture_output=True, text=True, timeout=2,
+                )
+                sink = d.stdout.strip() if d.returncode == 0 else ""
+                if sink:
+                    l = subprocess.run(
+                        ["pactl", "list", "sinks"],
+                        capture_output=True, text=True, timeout=2,
+                    )
+                    if l.returncode == 0:
+                        block = l.stdout.split("Name: " + sink)
+                        if len(block) > 1:
+                            m = re.search(r"Volume:.*?(\d+)%", block[1])
+                            if m:
+                                return int(m.group(1))
+            except Exception as e:
+                logger.warning("pactl 读取音量失败: %s", e)
+
+        # 3) 兜底 amixer card3 PCM
         try:
             r = subprocess.run(
                 ["amixer", "-c", _VOLUME_CARD, "sget", _VOLUME_CONTROL],
                 capture_output=True, text=True, timeout=2,
             )
-            if r.returncode != 0:
-                return None
-            m = re.search(r"\[(\d+)%\]", r.stdout)
-            return int(m.group(1)) if m else None
+            if r.returncode == 0:
+                m = re.search(r"\[(\d+)%\]", r.stdout)
+                return int(m.group(1)) if m else None
         except Exception as e:
-            logger.warning("读取系统音量失败: %s", e)
-            return None
+            logger.warning("amixer 读取音量失败: %s", e)
+        return None
 
     def _write_volume(pct: int) -> bool:
         pct = max(0, min(100, int(pct)))
+
+        # 1) wpctl 默认音频 sink
+        if _volume_tool_available("wpctl"):
+            try:
+                r = subprocess.run(
+                    ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{pct / 100:.2f}"],
+                    capture_output=True, text=True, timeout=2,
+                )
+                if r.returncode == 0:
+                    return True
+            except Exception as e:
+                logger.warning("wpctl 设置音量失败: %s", e)
+
+        # 2) pactl 默认 sink
+        if _volume_tool_available("pactl"):
+            try:
+                r = subprocess.run(
+                    ["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{pct}%"],
+                    capture_output=True, text=True, timeout=2,
+                )
+                if r.returncode == 0:
+                    return True
+            except Exception as e:
+                logger.warning("pactl 设置音量失败: %s", e)
+
+        # 3) 兜底 amixer card3 PCM
         try:
             r = subprocess.run(
                 ["amixer", "-c", _VOLUME_CARD, "sset", _VOLUME_CONTROL, f"{pct}%"],
@@ -157,7 +225,7 @@ def build_app(container: Any, cfg: Dict[str, Any]) -> FastAPI:
             )
             return r.returncode == 0
         except Exception as e:
-            logger.warning("设置系统音量失败: %s", e)
+            logger.warning("amixer 设置音量失败: %s", e)
             return False
 
     # ----- 事件总线 -> WebSocket 广播 -----

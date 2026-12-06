@@ -14,6 +14,15 @@ from .config import DEFAULT_SEARCH_URL
 
 logger = get_logger()
 
+# 网易云通道：pycloudmusic 异步库；未安装时该通道静默停用，不影响其他源
+try:
+    from pycloudmusic.ahttp import _post as _wy_post
+
+    _WY_AVAILABLE = True
+except Exception:  # pragma: no cover - 依赖缺失兜底
+    _wy_post = None
+    _WY_AVAILABLE = False
+
 # 搜索本身通常 0.2~0.3s；超时要短，避免拖住语音会话
 _SEARCH_TIMEOUT: tuple[float, float] = (2.0, 4.0)
 
@@ -244,9 +253,110 @@ async def search_kugou(song_name: str, config: dict) -> list[SearchHit]:
         return []
 
 
+# ---------------------------------------------------------------------------
+# 网易云通道
+# ---------------------------------------------------------------------------
+
+def _parse_wy_hit(item: dict, config: dict) -> SearchHit | None:
+    sid = str(item.get("id") or "").strip()
+    if not sid:
+        return None
+
+    title = str(item.get("name") or "").strip()
+    alia = " ".join(item.get("alia") or [])
+    artists = "/".join(a.get("name", "") for a in item.get("ar") or [])
+    album = str((item.get("al") or {}).get("name") or "").strip()
+    cover = str((item.get("al") or {}).get("picUrl") or "").strip()
+
+    display_name = title
+    if artists:
+        display_name = f"{title} - {artists}"
+    if alia:
+        display_name += f" ({alia})"
+
+    duration = 0.0
+    dt = item.get("dt")
+    if dt:
+        try:
+            duration = float(dt) / 1000.0
+        except (ValueError, TypeError):
+            pass
+
+    return SearchHit(
+        song_id=sid,
+        display_name=display_name,
+        duration=duration,
+        api_url=f"wy://{sid}",
+        artist=artists,
+        album=album,
+        cover=cover,
+        source="wy",
+        raw_id=sid,
+    )
+
+
+async def search_netease(song_name: str, config: dict) -> list[SearchHit]:
+    """网易云搜索；无结果/失败/库缺失返回空列表。"""
+    if not _WY_AVAILABLE:
+        logger.warning("pycloudmusic 未安装，跳过网易云通道")
+        return []
+    try:
+        limit = int(config.get("SEARCH_LIMIT") or 12)
+        logger.info(f"网易云搜索: {song_name}")
+        data = await _wy_post("/api/cloudsearch/pc", {
+            "s": song_name, "type": "1", "limit": limit, "offset": 0, "total": True,
+        })
+        songs = (data.get("result") or {}).get("songs") or []
+        if not songs:
+            logger.warning(f"网易云未找到歌曲: {song_name}")
+            return []
+
+        hits: list[SearchHit] = []
+        for item in songs:
+            hit = _parse_wy_hit(item, config)
+            if hit and hit not in hits:
+                hits.append(hit)
+        logger.info(f"网易云搜索到 {len(hits)} 个候选: {song_name}")
+        return hits
+    except Exception as e:
+        logger.error(f"网易云搜索失败: {e}", exc_info=True)
+        return []
+
+
+# 非原唱/演奏改编版本的标记词；命中则降权排后（不硬删，留作兜底）
+_NON_ORIG_KEYWORDS = (
+    "伴奏", "纯音乐", "钢琴", "吉他", "古筝", "二胡", "民乐", "萨克斯",
+    "笛子", "口琴", "提琴", "instrumental", "轻音乐", "催眠", "放松",
+    "助眠", "疗愈", "治愈", "remix", "dj", "电音", "翻唱", "童声",
+    "合唱", "现场", "live", "演唱会", "demo", "试唱",
+    "beat", "type beat", "rap beat", "纯伴奏", "哼唱",
+)
+
+
+def _query_tokens(query: str) -> list[str]:
+    return [t for t in (query or "").lower().replace("&", " ").split() if len(t) >= 2]
+
+
+def _hit_score(hit: SearchHit, query: str) -> float:
+    """候选与点播词的匹配度打分；原唱/完整曲优先，演奏改编/片段降权."""
+    text = f"{hit.display_name} {hit.artist} {hit.album}".lower()
+    score = 0.0
+    for kw in _NON_ORIG_KEYWORDS:
+        if kw in text:
+            score -= 5.0
+    if 0 < hit.duration < 60:
+        score -= 3.0
+    elif hit.duration >= 120:
+        score += 1.0
+    for token in _query_tokens(query):
+        if token in text:
+            score += 1.5
+    return score
+
+
 async def search_all(song_name: str, config: dict) -> list[SearchHit]:
-    """聚合启用通道的搜索结果，跨源按标题+歌手去重；酷我优先、两源交错展示."""
-    channels = config.get("CHANNELS") or {"kw": True, "kg": True}
+    """聚合启用通道的搜索结果，跨源按标题+歌手去重；网易云优先、酷狗次之、酷我保底."""
+    channels = config.get("CHANNELS") or {"wy": True, "kg": True, "kw": True}
     per_source = 8
 
     def _dedup(hits: list[SearchHit]) -> list[SearchHit]:
@@ -259,18 +369,15 @@ async def search_all(song_name: str, config: dict) -> list[SearchHit]:
                 out.append(h)
         return out
 
-    kw_hits = await search_songs(song_name, config) if channels.get("kw", True) else []
+    wy_hits = await search_netease(song_name, config) if channels.get("wy", True) else []
     kg_hits = await search_kugou(song_name, config) if channels.get("kg", True) else []
-    kw_hits = _dedup(kw_hits)[:per_source]
+    kw_hits = await search_songs(song_name, config) if channels.get("kw", True) else []
+    wy_hits = _dedup(wy_hits)[:per_source]
     kg_hits = _dedup(kg_hits)[:per_source]
+    kw_hits = _dedup(kw_hits)[:per_source]
 
-    merged: list[SearchHit] = []
-    i = 0
-    while i < len(kw_hits) or i < len(kg_hits):
-        if i < len(kw_hits):
-            merged.append(kw_hits[i])
-        if i < len(kg_hits):
-            merged.append(kg_hits[i])
-        i += 1
+    # 网易云候选在前；酷狗次之；酷我保底。再按匹配度排序：原唱完整曲前置，演奏改编/片段降权
+    merged: list[SearchHit] = list(wy_hits) + list(kg_hits) + list(kw_hits)
+    merged.sort(key=lambda h: _hit_score(h, song_name), reverse=True)
     return merged
 

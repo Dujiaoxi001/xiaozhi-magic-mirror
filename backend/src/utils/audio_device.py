@@ -83,9 +83,11 @@ class AudioDeviceManager:
             if not output_info:
                 raise RuntimeError("无法找到可用的输出设备")
 
-        # 3. 输入固定单声道（协议要求 + 避免阵列驱动延迟），输出保持设备声道数
+        # 3. 输入固定单声道（协议要求 + 避免阵列驱动延迟）；
+        # 输出钳制到立体声上限 2：PortAudio/Pulse 伪设备会把 max_output_channels
+        # 报成聚合上限（如 32），实际音箱/HDMI 最多立体声，按 32ch 开流纯属浪费上混与拷贝。
         input_channels = 1
-        output_channels = output_info["channels"]
+        output_channels = min(output_info["channels"], 2)
 
         device_input_sample_rate = input_info["sample_rate"]
         device_output_sample_rate = output_info["sample_rate"]

@@ -18,7 +18,7 @@ from src.utils.config_manager import get_config
 logger = get_logger()
 
 # 输入前置 AGC：补偿 USB 声卡板载 DSP 降噪后偏低的录音幅度
-_INPUT_AGC_ENABLED = True
+_INPUT_AGC_ENABLED = False
 _INPUT_AGC_TARGET_RMS = 0.10
 _INPUT_AGC_MAX_GAIN = 11.0
 _INPUT_AGC_MIN_RMS = 0.001
@@ -45,7 +45,7 @@ _DUCK_TAIL_CHUNKS = 12
 _MUSIC_BOOST = 1.50
 
 # 音乐写入端水位背压目标（秒）：越小暂停/插话越跟手，越大抗抖动越强
-_MUSIC_BACKLOG_TARGET_S = 0.30
+_MUSIC_BACKLOG_TARGET_S = 1.20
 # TTS / 音乐 FIFO 容量（秒），超限丢最旧；音乐轨加厚到 4s 抗弱网抖动
 _TTS_FIFO_MAX_S = 10.0
 _MUSIC_FIFO_MAX_S = 4.0
@@ -111,6 +111,9 @@ class AudioCodec:
 
         # 监听器（线程安全）
         self._encoded_callback: Callable | None = None
+        # 上行编码门控：仅在真正需要把麦克风音频发到云端时才做 Opus 编码，
+        # 待机监听唤醒词期间跳过编码（KWS 走监听器波形，不依赖 Opus）。
+        self._capture_provider: Callable[[], bool] | None = None
         self._audio_listeners: list[AudioListener] = []
         self._listeners_lock = threading.Lock()
 
@@ -237,8 +240,8 @@ class AudioCodec:
             # 1.8 输入前置 AGC：抬升偏弱的远场语音（静音底噪不放大）
             audio_converted = self._apply_input_agc(audio_converted)
 
-            # 2. Opus 编码（float32 输入）
-            if self._encoded_callback:
+            # 2. Opus 编码（float32 输入）；待机未开上行通道时跳过，省编码开销
+            if self._encoded_callback and self._should_encode():
                 try:
                     opus_data = self.opus_codec.encode(
                         audio_converted, AudioConfig.INPUT_FRAME_SIZE
@@ -357,6 +360,23 @@ class AudioCodec:
         """注入权威设备状态读取函数，作为事件丢失时的兜底。"""
         with self._voice_state_lock:
             self._state_provider = provider
+
+    def set_capture_provider(self, provider: Callable[[], bool] | None) -> None:
+        """注入上行采集判定函数；返回 False 时输入回调跳过 Opus 编码。"""
+        self._capture_provider = provider
+
+    def _should_encode(self) -> bool:
+        """是否需要对麦克风帧做 Opus 编码。
+
+        provider 缺失或异常时默认编码，保证旧行为不回归。
+        """
+        provider = self._capture_provider
+        if provider is None:
+            return True
+        try:
+            return bool(provider())
+        except Exception:
+            return True
 
     def _read_device_state_name(self) -> str:
         """读取兜底设备状态名；provider 与事件标志不一致时回写校正。"""

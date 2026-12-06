@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from typing import Any
 
 import requests
@@ -10,6 +11,8 @@ import requests
 from src.logging import get_logger
 
 logger = get_logger()
+
+_LRC_TIME_RE = re.compile(r"\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]")
 
 # (时间秒, 文本)
 LyricLine = tuple[float, str]
@@ -123,4 +126,58 @@ async def fetch_kuwo_lyrics(
         return lyrics
     except Exception as e:
         logger.error(f"获取歌词失败: {e}", exc_info=True)
+        return []
+
+
+def parse_lrc_text(lrc_text: str) -> tuple[list[LyricLine], int]:
+    """解析标准 LRC 文本（[mm:ss.xx] 文本），返回 (歌词列表, 被过滤信息行数)."""
+    lyrics: list[LyricLine] = []
+    filtered = 0
+    for line in (lrc_text or "").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        m = _LRC_TIME_RE.search(line)
+        if not m:
+            continue
+        minutes = int(m.group(1))
+        seconds = int(m.group(2))
+        frac = m.group(3)
+        time_sec = minutes * 60 + seconds
+        if frac:
+            time_sec += int(frac.ljust(3, "0")) / 1000.0
+        text = line[m.end():].strip()
+        if not text:
+            continue
+        if text.startswith(_METADATA_PREFIXES):
+            filtered += 1
+            continue
+        lyrics.append((time_sec, text))
+    lyrics.sort(key=lambda x: x[0])
+    return lyrics, filtered
+
+
+async def fetch_netease_lyrics(song_id: str) -> list[LyricLine]:
+    """从网易云接口拉歌词并解析 LRC 文本。"""
+    try:
+        from pycloudmusic.ahttp import _post
+    except Exception:
+        logger.warning("pycloudmusic 未安装，跳过网易云歌词")
+        return []
+    try:
+        logger.info(f"获取网易云歌词: ID={song_id}")
+        data = await _post("/api/song/lyric", {
+            "id": song_id, "lv": -1, "kv": -1, "tv": -1,
+        })
+        lrc = (data.get("lrc") or {}).get("lyric") or ""
+        if not lrc:
+            logger.info("该歌曲暂无网易云歌词")
+            return []
+        lyrics, filtered = parse_lrc_text(lrc)
+        logger.info(
+            f"成功获取网易云歌词，共 {len(lyrics)} 行（过滤 {filtered} 行元数据）"
+        )
+        return lyrics
+    except Exception as e:
+        logger.error(f"获取网易云歌词失败: {e}", exc_info=True)
         return []
