@@ -14,6 +14,12 @@
 - **提醒 / 闹钟**：日程提醒与闹钟铃声（支持本地曲目）。
 - **Home Assistant**：可选接入家居状态与控制（需自行填写 HA 地址与长期访问令牌）。
 
+## 界面预览
+
+竖屏魔镜主屏：左上日期时间与日历，右侧天气与生活指数，左侧提醒闹钟与纪念日，底部为音乐卡片（封面、音频频谱、进度条）与语音唤醒提示。
+
+![魔镜主屏界面](docs/screenshots/main-screen.png)
+
 ## 目录结构
 
 ```
@@ -33,6 +39,7 @@ xiaozhi-magic-mirror/
 │   ├── scripts/ styles/ tests/ sounds/
 ├── config.example.json     # 后端配置模板（复制为 config.json 后填凭证）
 ├── skills/                 # 给 AI Agent 复用的开发/排障技能（见下节）
+├── docs/screenshots/       # 界面截图
 └── LICENSE
 ```
 

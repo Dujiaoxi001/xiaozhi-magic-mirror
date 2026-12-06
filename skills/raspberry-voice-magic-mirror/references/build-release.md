@@ -54,6 +54,8 @@
 ### Git 认证与推送
 - GitHub basic auth 已不可用；使用 OAuth 设备流或 Personal Access Token (PAT)。
 - 推送前确认发布树不含真实凭证；推送后复查仓库公开可见文件无敏感项。
+- **主站 DNS 故障排障**：若 `api.github.com` 可达（200）而 `github.com` 443 握手超时（`curl` 返回 HTTP 000、12s 超时），多为主站域名被解析到不可达 IP。先 `getent hosts github.com` 核对解析结果；再用 `curl -m 8 --resolve github.com:443:<IP> -o /dev/null -w "%{http_code}" https://github.com/login/device` 逐个测可达主站 IP（140.82.121.x、20.205.243.x 等段）。确认可达 IP 后写入 `/etc/hosts` 固定：`<IP> github.com`。注意 OAuth 设备流的令牌端点在 `github.com` 域下，主站不通就拿不到 access_token。hosts 固定 IP 只是临时缓解，GitHub 主站 IP 会变更，失效后重新探测。
+- 推送 URL 内嵌令牌：`https://x-access-token:<TOKEN>@github.com/<owner>/<repo>.git`；推送后把 remote url 还原为不含令牌的干净地址，临时令牌/设备码文件用完即删，不留在工作树或 git 配置里。
 
 ## 回滚约定
 
